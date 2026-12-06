@@ -107,7 +107,7 @@ describe("data.scope.register.read", function()
   end)
 
   it("refuses a non-string register value instead of calling tostring on it", function()
-    -- Defensive, and honestly labelled as such: no register reachable through
+    -- Defensive, and labelled as such: no register reachable through
     -- `setreg` produces this -- a NUL byte is rejected by `setreg` itself with
     -- E976, so `getreg` never hands back a Blob by that route. The guard
     -- exists because the previous code's `tostring(text)` fallback would
