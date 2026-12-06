@@ -33,7 +33,7 @@ tags become an array and which attribute becomes "the" value, without a schema
 to guess from. `lib.lua.xml.decode` deliberately does **not** attempt that: it
 returns the raw tree (`{tag, attrs, children}`), and `:XML lines`/`keys` flatten
 *that*, mechanical paths (`children.1.attrs.id`) and all, rather than pretending
-to a JSON-shaped summary the format can't honestly provide. This is also why
+to a JSON-shaped summary the format can't provide without guessing. This is also why
 `:JSON to yaml`/`:YAML to json` (`data.convert`) exist and `to xml`/`from xml`
 don't: the former just decodes with one format's adapter and renders with the
 other's, because both work against the same plain-map/array shape; the latter

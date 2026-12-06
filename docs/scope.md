@@ -64,7 +64,7 @@
    (`{tag, attrs, children}`), not a plain map/array like JSON/YAML — converting
    either way would mean guessing a schema (which repeated sibling tag becomes an
    array? which attribute becomes "the" value?) without one to guess from. See
-   [architecture.md](architecture.md). Not planned unless a concrete, honestly
+   [architecture.md](architecture.md). Not planned unless a concrete, openly
    lossy mapping is worth defining later.
 
 This plugin is deliberately thin: the JSON/YAML/XML/table primitives it uses
