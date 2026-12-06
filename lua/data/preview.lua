@@ -86,7 +86,7 @@ end
 --- leave the window the command ran in out of the diff entirely. With
 --- `source=current` it would not: the origin window is then *part* of the
 --- diff without being new, so closing only new windows would leave it in
---- diffmode. data.nvim never passes `current` -- the whole point is to diff a
+--- diffmode. data.nvim never passes `current` -- the point is to diff a
 --- resolved scope, not a buffer -- but anyone changing that has to change
 --- this too. (diff.nvim `676934b` added an `on_done` callback reporting the
 --- windows it opened, which would remove this inference; not adopted, because

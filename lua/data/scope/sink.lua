@@ -3,7 +3,7 @@
 --- (`--inplace`), into a fresh scratch split (`--split`), or into a register
 --- (`--out-reg`/`--out-reg=<name>`). The default follows the source -- a
 --- buffer/selection scope replaces itself, a register source opens a split,
---- because the whole point of reading from a register is not to touch the
+--- because the point of reading from a register is not to touch the
 --- buffer you happen to be sitting in.
 ---
 --- **Naming deviation from the concept**, which listed `--inplace`/
