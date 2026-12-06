@@ -100,7 +100,7 @@ describe("the `lines` contract: one line per leaf", function()
     vim.api.nvim_buf_delete(bufnr, { force = true })
   end)
 
-  it("keeps the register line count honest for --out-reg", function()
+  it("keeps the register line count exact for --out-reg", function()
     for _, name in ipairs({ "data", "data.config", "data.bindings", "data.bindings.usrcmds" }) do
       package.loaded[name] = nil
     end
