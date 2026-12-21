@@ -201,16 +201,7 @@ user-visible behaviour or lives in a dependency — a fix flips the assertion.
    contents cannot classify it. Note that `data.scope.register.read` already
    normalizes CRLF away, arguing it "is an artifact of where the text came from,
    not content" — a BOM is the same artifact from the same source.
-4. **An empty JSON object is silently rewritten as an empty array**
-   (`format_roundtrip_spec.lua`). `vim.json.decode` marks `{}` with
-   `vim.empty_dict()`'s metatable and leaves `[]` plain, and
-   `lib.nvim.json.decode` carries that through — then `lib.lua.json.encode`
-   ignores it and writes `[]` for both. For most consumers of a config file that
-   is a type change, not a formatting change. The existing round-trip fixture
-   `{"empty_obj":{},"empty_arr":[]}` **passes** while this happens, because
-   `assert.same` compares contents and both are empty; the new block asserts on
-   the metatable instead. Defect in lib.nvim's encoder.
-5. **Replacing the scope line-wise mid-prompt inverts the extmark**
+4. **Replacing the scope line-wise mid-prompt inverts the extmark**
    (`filter_lifecycle_spec.lua`). The mark is created as `(s0,0)`–`(e0+1,0)`;
    when `nvim_buf_set_lines` replaces exactly that span, Neovim moves the start
    past the collapsed end, so `M.filter` asks for `[1, 0)` and the write fails
@@ -225,7 +216,7 @@ user-visible behaviour or lives in a dependency — a fix flips the assertion.
    intact, so nothing caught it — but that half is now fixed: `M.filter`
    re-reads the scope's live content, not just its position, and refuses the
    write when it no longer matches what the result was computed from.)
-6. **A tab-indented YAML child is silently promoted to the document root**
+5. **A tab-indented YAML child is silently promoted to the document root**
    (`malformed_spec.lua`). `a:` + a tab-indented `b: 1` decodes to `{b = 1}`:
    the parent key is *gone*, with no error. Defect in
    `lib.lua.yaml.simple_parse`; pinned here because `:YAML` is where a user
