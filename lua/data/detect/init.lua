@@ -98,6 +98,7 @@ end
 ---@param text string
 ---@return string|nil fmt
 function M.from_text(text)
+  text = require("data.util.bom")(text)
   local from = text:find("%S")
   if not from then
     return nil

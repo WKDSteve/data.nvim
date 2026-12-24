@@ -74,6 +74,9 @@ literal `^M` in the result. A CR in the *middle* of a line is content and stays.
 **`--out-reg` says what it did.** A register write is invisible, so it reports
 `wrote 12 line(s) to register '+'` rather than looking like it did nothing.
 
+**A leading UTF-8 byte-order mark** (common in text copied out of other tools)
+is skipped; a rewritten scope no longer carries it.
+
 **Nothing to write** is never written: a `:YAML` scope that holds no data (only
 blank lines, comments or keys without a value) is refused, and so is a result
 of zero lines (`{}` converted to YAML). The scope stays as it was.
