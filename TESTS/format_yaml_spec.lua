@@ -89,3 +89,18 @@ describe("data.format.yaml.render", function()
     assert.is_not_nil(err)
   end)
 end)
+
+describe("data.format.yaml lines: numbers", function()
+  it("shows a long ID with all its digits", function()
+    local decoded = yaml_fmt.decode("id: 123456789012345")
+    local lines = yaml_fmt.render(decoded, "lines")
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ "id: 123456789012345" }, lines)
+  end)
+
+  it("says so when a number is beyond what a double holds exactly", function()
+    local lines = yaml_fmt.render({ id = 2 ^ 53 + 2 }, "lines")
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ "id: 9007199254740994 (not exact)" }, lines)
+  end)
+end)
