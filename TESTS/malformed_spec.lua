@@ -300,17 +300,17 @@ describe("data.format.yaml -- malformed and degenerate input", function()
     assert.same({ "b: true", "n: 1.5" }, yaml_fmt.render({ n = 1.5, b = true }, "lines"))
   end)
 
-  it("BUG: a tab-indented child is silently promoted to a top-level key", function()
-    -- The YAML spec forbids tabs for indentation, so refusing the document
-    -- would be right. What happens instead is worse than refusing: the
-    -- parent key `a` disappears entirely and its child is re-parented to the
-    -- document root, with no error -- silent data loss on a document a user
-    -- would reasonably expect to be rejected. The defect is in
-    -- `lib.lua.yaml.simple_parse`, not in this repo; pinned here because
-    -- :YAML is where a user meets it.
+  it("refuses a tab-indented child, whatever lib.nvim would make of it", function()
+    -- An older lib.nvim promotes `b` to the root and drops `a` without a word.
     local value, err = yaml_fmt.decode("a:\n\tb: 1\n")
-    assert.is_nil(err, "BUG: reported as a perfectly good parse")
-    assert.same({ b = 1 }, value, "BUG: `a` is gone and `b` was promoted to the root")
+    assert.is_nil(value)
+    assert.matches("tab in the indentation at line 2", err)
+  end)
+
+  it("accepts a tab in a blank or comment line", function()
+    local value, err = yaml_fmt.decode("a: 1\n\t# note\n\t\nb: 2")
+    assert.is_nil(err)
+    assert.equals(2, value.b)
   end)
 end)
 
@@ -422,7 +422,7 @@ describe("a leading UTF-8 BOM: the decoders keep it, the commands strip it", fun
 end)
 
 describe(":YAML over a scope without data leaves it alone", function()
-  -- Whitespace, comments and keys without a value decode to `{}`, which renders as ZERO lines:
+  -- Whitespace, comments and (with an older lib.nvim) keys without a value decode to `{}`, which renders as ZERO lines:
   -- written in place that would delete the scope. It is refused, like JSON and XML refuse it.
 
   local bufnr
@@ -446,7 +446,6 @@ describe(":YAML over a scope without data leaves it alone", function()
     { name = "a blank line", lines = { "keep me", "   ", "keep me too" }, cmd = "2YAML pretty" },
     { name = "a blank block", lines = { "a", "  ", "\t", "b" }, cmd = "2,3YAML pretty" },
     { name = "a comment-only file", lines = { "# note" }, cmd = "YAML pretty" },
-    { name = "a key without a value", lines = { "password:" }, cmd = "YAML sort" },
     { name = "a comment converted to JSON", lines = { "# note" }, cmd = "YAML to json" },
   }
 
@@ -462,6 +461,17 @@ describe(":YAML over a scope without data leaves it alone", function()
       assert.is_true(said(msgs, "no data"))
     end)
   end
+
+  it("does not lose a key without a value", function()
+    -- An older lib.nvim finds no data here and refuses; a newer one writes `password:` back.
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "password:" })
+
+    capture_notify(function()
+      vim.cmd("YAML sort")
+    end)
+
+    assert.same({ "password:" }, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
+  end)
 
   it("an empty JSON object converted to YAML is not written as nothing", function()
     vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "{}" })

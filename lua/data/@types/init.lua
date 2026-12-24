@@ -73,8 +73,10 @@
 ---@class Data.RenderOpts
 ---@field indent? integer # `pretty`/`sort` only.
 ---@field sep? string     # `lines`/`keys` only.
+---@field drop_comments? boolean # YAML only: write a commented document without its comments.
 
 ---@class Data.Formatter
+---@field has_comments? fun(value: any): boolean # formats that note source comments (YAML)
 ---@field decode fun(text: string): (any, string|nil)
 ---@field render fun(value: any, mode: Data.RenderMode, opts?: Data.RenderOpts): (string[]|nil, string|nil)
 

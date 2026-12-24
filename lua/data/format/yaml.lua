@@ -49,7 +49,25 @@ end
 ---@return any decoded
 ---@return string|nil err
 function M.decode(text)
+  -- YAML forbids tabs in the indentation. An older lib.nvim does not refuse them: it drops the
+  -- parent key and moves the child to the root, so the check is made here as well.
+  local lineno = 0
+  for line in (text .. "\n"):gmatch("(.-)\n") do
+    lineno = lineno + 1
+    if line:find("^ *\t") and not line:find("^%s*$") and not line:find("^%s*#") then
+      return nil, "tab in the indentation at line " .. lineno
+    end
+  end
   return yaml.simple_parse(text)
+end
+
+--- Whether the decoded text had comments, which no rewrite can carry over. `lib.lua.yaml` notes
+--- that on the root table's metatable; an older lib.nvim notes nothing (and encodes without them).
+---@param value any
+---@return boolean
+function M.has_comments(value)
+  local meta = type(value) == "table" and getmetatable(value)
+  return (meta and meta.__yaml_comments) == true
 end
 
 --- Render a decoded value in one of data.nvim's YAML modes.
@@ -70,7 +88,7 @@ function M.render(value, mode, opts)
     if type(indent) ~= "number" or indent < 1 then
       indent = 2
     end
-    local str, err = yaml.encode(value, { indent = indent })
+    local str, err = yaml.encode(value, { indent = indent, drop_comments = opts.drop_comments })
     if not str then
       return nil, err
     end

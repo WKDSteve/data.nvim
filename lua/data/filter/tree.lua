@@ -24,6 +24,32 @@ local function is_array_like(v)
   return true
 end
 
+---@internal
+--- `lib.lua.yaml` keeps the source spelling of keys and scalars (and whether there were comments)
+--- on the decoded tables' metatables, so a rebuilt container needs its original's. Spellings of
+--- list items are stored by index and follow their items when the list is compacted.
+---@param out table
+---@param source table
+---@param moved? table<integer, integer> # new index -> index in `source`
+local function keep_metadata(out, source, moved)
+  local meta = getmetatable(source)
+  if type(meta) ~= "table" then
+    return
+  end
+  if moved and meta.__yaml_raw then
+    local copy, raw = {}, {}
+    for k, v in pairs(meta) do
+      copy[k] = v
+    end
+    for new, old in pairs(moved) do
+      raw[new] = meta.__yaml_raw[old]
+    end
+    copy.__yaml_raw = raw
+    meta = copy
+  end
+  setmetatable(out, meta)
+end
+
 --- Keep only the leaves whose number is in `keep`.
 --- Arrays that lose elements are compacted (order kept); containers left empty are dropped.
 ---@param value any
@@ -40,16 +66,18 @@ function M.prune(value, keep)
       return nil, false
     end
     if is_array_like(v) then
-      local out = {}
+      local out, moved = {}, {}
       for i = 1, #v do
         local child, ok = walk(v[i])
         if ok then
           out[#out + 1] = child
+          moved[#out] = i
         end
       end
       if #out == 0 then
         return nil, false
       end
+      keep_metadata(out, v, moved)
       return out, true
     end
     local keys = {}
@@ -70,6 +98,7 @@ function M.prune(value, keep)
     if not any then
       return nil, false
     end
+    keep_metadata(out, v)
     return out, true
   end
   local result, ok = walk(value)
