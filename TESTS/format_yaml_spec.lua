@@ -98,15 +98,52 @@ describe("data.format.yaml lines: numbers", function()
     assert.same({ "id: 123456789012345" }, lines)
   end)
 
-  it("says so when a number is beyond what a double holds exactly", function()
+  it("writes nothing but the number beyond what a double holds exactly", function()
     local lines = yaml_fmt.render({ id = 2 ^ 53 + 2 }, "lines")
     ---@diagnostic disable-next-line: undefined-field
-    assert.same({ "id: 9007199254740994 (not exact)" }, lines)
+    assert.same({ "id: 9007199254740994" }, lines)
   end)
 
   it("keeps all digits of a 19-digit ID instead of an exponent", function()
     local lines = yaml_fmt.render(yaml_fmt.decode("id: -1234567890123456789"), "lines")
     ---@diagnostic disable-next-line: undefined-field
-    assert.same({ "id: -1234567890123456768 (not exact)" }, lines)
+    assert.same({ "id: -1234567890123456789" }, lines)
+  end)
+end)
+
+describe("data.format.yaml lines: written text reads back as the same value", function()
+  local source = table.concat({
+    "big: 1234567890123456789",
+    "list:",
+    "  - 9007199254740993",
+    "  - id: -1234567890123456789",
+    "over: 123456789012345678901234567890",
+    "ratio: 1.10",
+    "mask: 0x1A",
+  }, "\n")
+
+  it("shows every number as the source wrote it, with nothing behind it", function()
+    local lines = yaml_fmt.render(yaml_fmt.decode(source), "lines")
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({
+      "big: 1234567890123456789",
+      "list.1: 9007199254740993",
+      "list.2.id: -1234567890123456789",
+      "mask: 0x1A",
+      "over: 123456789012345678901234567890",
+      "ratio: 1.10",
+    }, lines)
+  end)
+
+  it("keeps numbers numbers when the written lines are read again", function()
+    local decoded = yaml_fmt.decode(source)
+    local lines = yaml_fmt.render(decoded, "lines")
+    local again = yaml_fmt.decode(table.concat(lines, "\n"))
+    ---@diagnostic disable-next-line: undefined-field
+    assert.equals("number", type(again.big))
+    ---@diagnostic disable-next-line: undefined-field
+    assert.equals(decoded.big, again.big)
+    ---@diagnostic disable-next-line: undefined-field
+    assert.equals(decoded.over, again.over)
   end)
 end)

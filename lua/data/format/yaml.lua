@@ -12,6 +12,7 @@
 local yaml = require("lib.lua.yaml")
 local oneline = require("data.util.oneline")
 local number = require("data.util.number")
+local spelling = require("data.util.spelling")
 local tables = require("lib.lua.tables")
 local null = require("lib.lua.null")
 
@@ -23,8 +24,9 @@ local M = {}
 --- since the two formats' notion of a "table leaf" fragment differs: JSON
 --- vs. YAML encoding of the same empty/scalar value).
 ---@param v any
+---@param spelled? string # how the source wrote a number
 ---@return string
-local function display(v)
+local function display(v, spelled)
   if null.is_null(v) then
     return "null"
   end
@@ -43,7 +45,7 @@ local function display(v)
     return oneline.escape((yaml.encode(v)) or vim.inspect(v))
   end
   if t == "number" then
-    return number(v)
+    return number(v, spelled)
   end
   return tostring(v)
 end
@@ -114,8 +116,10 @@ function M.render(value, mode, opts)
       -- repeated reallocation for a large flattened document.
       out[#items] = false
     end
+    local spelled = (mode == "lines") and spelling.leaves(value) or {}
     for i, item in ipairs(items) do
-      out[i] = (mode == "keys") and item.path or (item.path .. ": " .. display(item.value))
+      out[i] = (mode == "keys") and item.path
+        or (item.path .. ": " .. display(item.value, spelled[i]))
     end
     return out, nil
   end

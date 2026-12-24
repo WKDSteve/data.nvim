@@ -105,15 +105,15 @@ describe("data.format.json lines: numbers", function()
     assert.same({ "id: 123456789012345", "ratio: 0.1" }, lines)
   end)
 
-  it("says so when a number is beyond what a double holds exactly", function()
+  it("writes nothing but the number beyond what a double holds exactly", function()
     local lines = json_fmt.render({ id = 2 ^ 53 + 2 }, "lines")
     ---@diagnostic disable-next-line: undefined-field
-    assert.same({ "id: 9007199254740994 (not exact)" }, lines)
+    assert.same({ "id: 9007199254740994" }, lines)
   end)
 
   it("keeps all digits of a 19-digit ID instead of an exponent", function()
     local lines = json_fmt.render(json_fmt.decode('{"id":1234567890123456789}'), "lines")
     ---@diagnostic disable-next-line: undefined-field
-    assert.same({ "id: 1234567890123456768 (not exact)" }, lines)
+    assert.same({ "id: 1234567890123456768" }, lines)
   end)
 end)
