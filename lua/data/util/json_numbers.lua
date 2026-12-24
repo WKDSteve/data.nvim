@@ -23,11 +23,14 @@ end
 
 ---@internal
 --- `text` as a JSON number, or nil when JSON has no way to write it (`0x1F`,
---- `Infinity`). A plus sign and leading zeros are dropped, the digits stay.
+--- `Infinity`). A plus sign, leading zeros and a bare dot (`.5e20`, `5.e20`,
+--- both fine in YAML) are respelled, the digits stay.
 ---@param text string
 ---@return string|nil
 local function as_json(text)
-  local sign, int, rest = text:match("^([-+]?)(%d+)(.*)$")
+  local sign, body = text:match("^([-+]?)(.*)$")
+  body = body:gsub("^%.", "0."):gsub("%.$", ""):gsub("%.([eE])", "%1")
+  local int, rest = body:match("^(%d+)(.*)$")
   if not int then
     return nil
   end

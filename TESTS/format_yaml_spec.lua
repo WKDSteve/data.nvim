@@ -160,6 +160,15 @@ describe("data.format.yaml to json: numbers beyond 2^53", function()
     )
   end)
 
+  it("writes a float with a bare dot as the same number", function()
+    local decoded = yaml_fmt.decode("a: .5e20\nb: -5.e20\nc: +123456789012345678901.")
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same(
+      { '{"a":0.5e20,"b":-5e20,"c":123456789012345678901}' },
+      json_fmt.render(decoded, "compact")
+    )
+  end)
+
   it("refuses a spelling JSON cannot write without changing the number", function()
     local lines, err = json_fmt.render(yaml_fmt.decode("a: 0xFFFFFFFFFFFFFFFFFF"), "compact")
     ---@diagnostic disable-next-line: undefined-field
