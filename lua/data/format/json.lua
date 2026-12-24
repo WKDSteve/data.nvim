@@ -9,13 +9,14 @@ local json_encode = require("lib.lua.json.encode")
 local tables = require("lib.lua.tables")
 local null = require("lib.lua.null")
 local oneline = require("data.util.oneline")
+local number = require("data.util.number")
 
 local M = {}
 
 ---@internal
 --- Render a leaf value for `lines`/`keys` display: bare text for strings (no
---- quotes -- this is a human-readable summary, not valid JSON), Lua's own
---- tostring for numbers/booleans, "null" for the shared null sentinel
+--- quotes -- this is a human-readable summary, not valid JSON), numbers as
+--- `data.util.number` spells them, Lua's own tostring for booleans, "null" for the shared null sentinel
 --- (`lib.nvim.json.decode` normalizes `vim.json.decode`'s own `vim.NIL` into
 --- this before it ever reaches here), and a compact JSON fragment for a
 --- table leaf (an empty `{}`/`[]` survives `path_flatten` as its own leaf --
@@ -32,6 +33,9 @@ local function display(v)
   end
   if t == "table" then
     return oneline.escape((json_encode(v)) or vim.inspect(v))
+  end
+  if t == "number" then
+    return number(v)
   end
   return tostring(v)
 end

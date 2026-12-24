@@ -96,3 +96,18 @@ describe("data.format.json.render", function()
     assert.is_not_nil(err)
   end)
 end)
+
+describe("data.format.json lines: numbers", function()
+  it("shows a long ID with all its digits, as compact does", function()
+    local decoded = json_fmt.decode('{"id":123456789012345,"ratio":0.1}')
+    local lines = json_fmt.render(decoded, "lines")
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ "id: 123456789012345", "ratio: 0.1" }, lines)
+  end)
+
+  it("says so when a number is beyond what a double holds exactly", function()
+    local lines = json_fmt.render({ id = 2 ^ 53 + 2 }, "lines")
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ "id: 9007199254740994 (not exact)" }, lines)
+  end)
+end)

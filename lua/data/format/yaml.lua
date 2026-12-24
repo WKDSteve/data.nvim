@@ -11,6 +11,7 @@
 
 local yaml = require("lib.lua.yaml")
 local oneline = require("data.util.oneline")
+local number = require("data.util.number")
 local tables = require("lib.lua.tables")
 local null = require("lib.lua.null")
 
@@ -40,6 +41,9 @@ local function display(v)
       return "{}"
     end
     return oneline.escape((yaml.encode(v)) or vim.inspect(v))
+  end
+  if t == "number" then
+    return number(v)
   end
   return tostring(v)
 end
