@@ -68,6 +68,7 @@ answers.
 - [What it does and what not](docs/scope.md) — JSON, YAML, and XML today; what's still planned.
 - [Why it does it that way](docs/architecture.md)
 - [Health check](docs/health.md) — what `:checkhealth data` reports, line by line.
+- [Glossary](docs/GLOSSARY.md) — the words used in the commands and docs.
 - [Contributing](docs/CONTRIBUTING.md)
 - [Feedback](https://github.com/WKDSteve/data.nvim/issues)
 

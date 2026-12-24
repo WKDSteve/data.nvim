@@ -13,4 +13,5 @@
 | [scope.md](scope.md) | What does this plugin do, and deliberately not do (yet)? |
 | [architecture.md](architecture.md) | Why is the code split the way it is? |
 | [health.md](health.md) | What does `:checkhealth data` check, and what does each line mean? |
+| [GLOSSARY.md](GLOSSARY.md) | What do the words in the commands and docs mean? |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How do I run the tests / add a format? |
