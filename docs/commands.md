@@ -74,6 +74,10 @@ literal `^M` in the result. A CR in the *middle* of a line is content and stays.
 **`--out-reg` says what it did.** A register write is invisible, so it reports
 `wrote 12 line(s) to register '+'` rather than looking like it did nothing.
 
+**Nothing to write** is never written: a `:YAML` scope that holds no data (only
+blank lines, comments or keys without a value) is refused, and so is a result
+of zero lines (`{}` converted to YAML). The scope stays as it was.
+
 **Read-only buffers** are perfectly good *sources* for `--split`/`--out-reg`.
 Only the in-place write needs `'modifiable'`, and that is the only place it is
 checked.
