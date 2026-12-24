@@ -375,6 +375,14 @@ local function prepare(fmt, cmd, opts, flags, o)
 end
 
 ---@internal
+--- Whether delivering the result would overwrite the input.
+---@param p Data.Prepared
+---@return boolean
+local function replaces_source(p)
+  return p.sink.kind == "inplace" or (p.sink.kind == "register" and p.sink.reg == p.source.reg)
+end
+
+---@internal
 --- Gate for an action that writes the decoded document back in its own format. Comments cannot be
 --- written back, so a target that replaces the source is refused; any other target gets a copy
 --- without them, and is told so.
@@ -385,7 +393,7 @@ local function comments_may_go(p, prefix)
   if not (p.formatter.has_comments and p.formatter.has_comments(p.value)) then
     return true
   end
-  if p.sink.kind == "inplace" or (p.sink.kind == "register" and p.sink.reg == p.source.reg) then
+  if replaces_source(p) then
     notify.error(
       prefix
         .. "the input has comments, which a rewrite would lose -- use --split or --out-reg for a copy without them"
@@ -394,6 +402,32 @@ local function comments_may_go(p, prefix)
   end
   notify.warn(prefix .. "comments are not carried over into the result")
   p.opts.drop_comments = true
+  return true
+end
+
+---@internal
+--- Gate for a conversion to JSON: a flow collection or a tag is only text to the YAML decoder and
+--- would arrive as a JSON string. A target that replaces the source is refused; any other target
+--- gets the copy, and is told so.
+---@param p Data.Prepared
+---@param prefix string
+---@return boolean proceed
+local function opaque_may_go(p, prefix)
+  local found = p.formatter.find_opaque
+    and p.formatter.find_opaque(strip_bom(table.concat(p.source.lines, "\n")))
+  if not found then
+    return true
+  end
+  local what = ("line %d of the input holds a %s, which "):format(found.line, found.kind)
+  if replaces_source(p) then
+    notify.error(
+      prefix
+        .. what
+        .. "would become a plain string -- write it in block style without tags, or use --split or --out-reg for a copy"
+    )
+    return false
+  end
+  notify.warn(prefix .. what .. "is a plain string in the result")
   return true
 end
 
@@ -450,6 +484,10 @@ function M.convert(src_fmt, dst_fmt, cmd, opts, flags)
 
   local p = prepare(src_fmt, cmd, opts, flags, { render_fmt = dst_fmt })
   if not p then
+    return
+  end
+
+  if dst_fmt == "json" and not opaque_may_go(p, "YAML -> JSON: ") then
     return
   end
 

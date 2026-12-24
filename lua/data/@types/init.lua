@@ -77,6 +77,7 @@
 
 ---@class Data.Formatter
 ---@field has_comments? fun(value: any): boolean # formats that note source comments (YAML)
+---@field find_opaque? fun(text: string): { line: integer, kind: string }|nil # values read as text only (YAML)
 ---@field decode fun(text: string): (any, string|nil)
 ---@field render fun(value: any, mode: Data.RenderMode, opts?: Data.RenderOpts): (string[]|nil, string|nil)
 

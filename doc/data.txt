@@ -56,7 +56,8 @@ explicit `:N,M` range acts only on those lines.
     sort [indent]                  pretty-print with sorted object keys
     ndjson [indent]                :JSON only: pretty-print each line as its own object
     to yaml                        :JSON only: convert the scope to YAML
-    to json                        :YAML only: convert the scope to JSON
+    to json                        :YAML only: convert the scope to JSON;
+                                   refused in place for flow values and tags
     filter [--sep=X]                interactively filter path/value entries (needs pickers.nvim)
 
                                                         *data-preview* *:JSON-filter---preview*

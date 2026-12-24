@@ -177,3 +177,133 @@ describe("data.format.yaml to json: numbers beyond 2^53", function()
     assert.is_not_nil(err)
   end)
 end)
+
+describe("data.format.yaml find_opaque: values the decoder only keeps as text", function()
+  ---@param lines string[]
+  local function find(lines)
+    return yaml_fmt.find_opaque(table.concat(lines, "\n"))
+  end
+
+  it("reports flow values with their line", function()
+    for _, line in ipairs({
+      "a: [1, 2]",
+      "a: {b: 1}",
+      "a: []",
+      "- [1]",
+      "-   {b: 1}",
+      "- a: [1]",
+      "- - [1]",
+      '"a b": [1] # c',
+      "[1, 2]",
+      "  a: [1]\r",
+    }) do
+      assert.same({ line = 2, kind = "flow value" }, find({ "x: 1", line }), line)
+    end
+  end)
+
+  it("reports tags on values, items and keys", function()
+    for _, line in ipairs({ "a: !!str 1", "- !Ref name", "a: !x", "!!str a: 1", "!Ref" }) do
+      assert.same({ line = 1, kind = "tag" }, find({ line }), line)
+    end
+  end)
+
+  it("leaves quoted and plain strings and comments alone", function()
+    assert.is_nil(find({
+      'a: "[1]"',
+      "b: '{a: 1}'",
+      'c: "!x"',
+      '- "[1]"',
+      "- '!x'",
+      '"[k]": 1',
+      "'it''s: [no]': 2",
+      'd: "a: [1]"',
+      "e: a [1] {2} !3",
+      "f: http://host/[1]",
+      "g: 1 # [2] !x",
+      "# h: [1]",
+      "i: text # j: [1]",
+      "k: key: [1]",
+    }))
+  end)
+
+  it("leaves the text of block scalars alone", function()
+    assert.is_nil(find({
+      "a: |",
+      "  [1]",
+      "",
+      "  !x: {y}",
+      "  b: [1]",
+      "c: >- # folded",
+      "  {2}",
+      "- |",
+      " [3]",
+      "- d: |+",
+      "    !e",
+    }))
+  end)
+
+  it("looks again after a block scalar ends", function()
+    assert.same({ line = 3, kind = "flow value" }, find({ "a: |", "  [1]", "b: [2]" }))
+    assert.same({ line = 3, kind = "tag" }, find({ "- d: |", "    text", "  e: !x" }))
+  end)
+end)
+
+describe(":YAML to json with flow values or tags", function()
+  ---@param lines string[]
+  ---@param cmd string
+  ---@return string[] after
+  ---@return string messages
+  ---@return integer bufnr
+  local function run(lines, cmd)
+    for _, name in ipairs({ "data", "data.config", "data.bindings", "data.bindings.usrcmds" }) do
+      package.loaded[name] = nil
+    end
+    require("data").setup()
+    local bufnr = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_set_current_buf(bufnr)
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+    local msgs = {}
+    local orig = vim.notify
+    vim.notify = function(msg)
+      msgs[#msgs + 1] = tostring(msg)
+    end
+    local ok, err = pcall(vim.cmd, cmd)
+    vim.wait(30)
+    vim.notify = orig
+    assert(ok, err)
+    return vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), table.concat(msgs, "\n"), bufnr
+  end
+
+  it("does not replace the source, and names the line", function()
+    for line, kind in pairs({ ["b: [1, 2]"] = "flow value", ["b: !!str 1"] = "tag" }) do
+      local after, msgs = run({ "a: 1", line }, "YAML to json")
+      assert.same({ "a: 1", line }, after)
+      assert.matches("line 2 of the input holds a " .. kind, msgs)
+    end
+  end)
+
+  it("--split writes the copy and says so", function()
+    local _, msgs, bufnr = run({ "a: [1]" }, "YAML to json --split")
+    assert.same({ "{", '  "a": "[1]"', "}" }, vim.api.nvim_buf_get_lines(0, 0, -1, false))
+    assert.same({ "a: [1]" }, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
+    assert.matches("is a plain string in the result", msgs)
+  end)
+
+  it("--out-reg onto the source register is refused", function()
+    vim.fn.setreg("a", "a: {b: 1}")
+    local _, msgs = run({ "" }, "YAML to json --reg=a --out-reg=a")
+    assert.equals("a: {b: 1}", vim.fn.getreg("a"))
+    assert.matches("holds a flow value", msgs)
+  end)
+
+  it("converts a quoted string that only looks like one", function()
+    local after, msgs = run({ 'a: "[1]"' }, "YAML to json")
+    assert.same({ "{", '  "a": "[1]"', "}" }, after)
+    assert.is_nil(msgs:find("holds a", 1, true))
+  end)
+
+  it("to yaml from JSON is not affected", function()
+    local after = run({ '{"a": "[1]"}' }, "JSON to yaml")
+    assert.equals(1, #after)
+  end)
+end)

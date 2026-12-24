@@ -88,6 +88,12 @@ copy without the comments and say so. `to json` converts and says so too. A tab
 in the indentation is refused. Comment detection needs a lib.nvim whose YAML
 decoder notes them; with an older one the comments are dropped silently.
 
+**Flow values and tags** (`[1, 2]`, `{a: 1}`, `!Ref`) are read as text, so
+`to json` would write them as strings. It refuses to replace such an input and
+names the line; with `--split` or `--out-reg` it writes the copy and says so.
+Quoted strings (`"[1]"`) and comments are not affected. Write the value in block
+style, without the tag, to convert in place.
+
 **Read-only buffers** are perfectly good *sources* for `--split`/`--out-reg`.
 Only the in-place write needs `'modifiable'`, and that is the only place it is
 checked.
