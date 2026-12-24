@@ -94,6 +94,7 @@ binds `config`/`format`/`scope.source`/`scope.sink` to upvalues at load time
 | `config/init.lua` + `DEFAULTS.lua` | `config_spec`, `config_validate_spec` |
 | `util/oneline.lua` | `oneline_spec` |
 | `util/safe_call.lua` | `safe_call_spec` |
+| `util/bom.lua` | `malformed_spec` |
 | `health.lua` | `health_spec`, `health_deps_spec` |
 | `bindings/*` | `bindings_spec`, `routes_spec`, `usrcmds_help_spec` (every flag and positional argument has a one-line description for the option float) |
 | The commands as typed: `:JSON`, `:YAML`, `:XML`, `:Data` with every action | `sheets_spec` runs `sheets/*.sheet.lua` (testing.nvim's `docs/SHEETS.md`), each in a child editor; the native prompts of `filter` are answered from a script, because the child cancels `inputlist`/`input` by design; the source/target flags read and write the clipboard through an in-memory `g:clipboard`, so no clipboard program starts |
@@ -179,16 +180,7 @@ Each of these has a `BUG:`-prefixed `describe` or `it` and a comment saying
 where the defect lives. They are pinned, not fixed, because each would change
 user-visible behaviour or lives in a dependency — a fix flips the assertion.
 
-1. **`:checkhealth data` reports two errors on a fully working install**
-   (`health_deps_spec.lua`). `lib.lua.yaml.encode` and `lib.lua.xml.encode` are
-   callable *tables* (`__call` plus members like `encode.pretty`, which
-   `format/xml.lua` calls by name), and `health.lua` gates both on
-   `type(...) == "function"`. So the check says "lib.nvim is outdated", at error
-   level, while `:YAML` and `:XML` work — as the rest of the suite proves in the
-   same process. **data.nvim's own bug**; the assertion pins the count at two, so
-   a fix takes it to zero and any *new* false error fails there instead of
-   hiding behind these.
-2. **Replacing the scope line-wise mid-prompt inverts the extmark**
+1. **Replacing the scope line-wise mid-prompt inverts the extmark**
    (`filter_lifecycle_spec.lua`). The mark is created as `(s0,0)`–`(e0+1,0)`;
    when `nvim_buf_set_lines` replaces exactly that span, Neovim moves the start
    past the collapsed end, so `M.filter` asks for `[1, 0)` and the write fails
@@ -203,7 +195,7 @@ user-visible behaviour or lives in a dependency — a fix flips the assertion.
    intact, so nothing caught it — but that half is now fixed: `M.filter`
    re-reads the scope's live content, not just its position, and refuses the
    write when it no longer matches what the result was computed from.)
-3. **A tab-indented YAML child is silently promoted to the document root**
+2. **A tab-indented YAML child is silently promoted to the document root**
    (`malformed_spec.lua`). `a:` + a tab-indented `b: 1` decodes to `{b = 1}`:
    the parent key is *gone*, with no error. Defect in
    `lib.lua.yaml.simple_parse`; pinned here because `:YAML` is where a user
