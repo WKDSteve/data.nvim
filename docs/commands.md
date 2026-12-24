@@ -112,6 +112,12 @@ arrived in a register as three lines. Backslashes are deliberately *not*
 escaped, so a Windows path stays readable as `C:\Users\me`; `lines` is a
 human-readable summary, not JSON to be parsed back.
 
+**Numbers in `lines`/`keys`/`filter`** are spelled as `compact` spells them. A
+whole number above 2^53 (up to 2^64) does not fit a double: it shows all the
+digits the double holds, which can differ from the source in the last places,
+followed by ` (not exact)`. In a YAML scope written in place, such a line reads
+back as a string.
+
 **`sort` vs `pretty`:** identical output today, for all three formats. Neither
 JSON's nor YAML's decoder preserves the source's original key order, and both
 encoders sort object keys by default; XML's encoder always sorts attribute names

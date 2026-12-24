@@ -5,9 +5,11 @@
 
 local json_encode = require("lib.lua.json.encode")
 
---- Spell a number as `compact` does. Where the encoder refuses it (an integer
---- between 2^53 and 2^64 that a double does not hold exactly) show all digits
---- and say so; NaN and the infinities keep Lua's own spelling.
+--- Spell a number as `compact` does. Where the encoder refuses it (a magnitude
+--- above 2^53 up to 2^64, always a whole number there) show all digits of the
+--- double and say that it is not exact; NaN and the infinities keep Lua's own
+--- spelling. `%.0f`, not `%.17g`: the latter turns to an exponent from 1e17 on,
+--- which is where 64-bit IDs live.
 ---@param n number
 ---@return string
 return function(n)
@@ -18,5 +20,5 @@ return function(n)
   if n ~= n or n == math.huge or n == -math.huge then
     return tostring(n)
   end
-  return ("%.17g (not exact)"):format(n)
+  return ("%.0f (not exact)"):format(n)
 end
