@@ -439,6 +439,7 @@ end
 ---@field preview boolean
 ---@field tree boolean          # `--tree`: the result is a document, not `path: value` lines
 ---@field mark_id integer|nil   # extmark tracking the scope (in-place targets only)
+---@field snapshot string[]|nil # the scope's text when the mark was set (in-place targets only)
 ---@field del_mark fun()
 
 ---@internal
@@ -578,7 +579,9 @@ local function on_filtered(ctx, out, ferr)
     -- `--preview` already shows the freshly re-read content for the user to
     -- judge before anything is written, so there is nothing silent to guard
     -- against there.
-    if not ctx.preview and scope_drifted(ctx.source, before, ctx.source.lines) then
+    -- Compared with the buffer's own text from before the prompt, not with `source.lines`: for
+    -- `--reg --inplace` those are the register's lines, which the scope never matched.
+    if not ctx.preview and scope_drifted(ctx.source, before, ctx.snapshot) then
       notify.error(
         ctx.prefix .. "the scope changed while the prompt was open -- discarding the result"
       )
@@ -668,6 +671,8 @@ function M.filter(fmt, cmd, opts, flags)
   end
 
   local mark_id, del_mark = track_scope(p.bufnr, p.source, p.sink)
+  local snapshot = mark_id
+    and vim.api.nvim_buf_get_lines(p.bufnr, p.source.s0, (p.source.e0 or 0) + 1, false)
   ---@type Data.FilterCtx
   local ctx = {
     fmt = fmt,
@@ -678,6 +683,7 @@ function M.filter(fmt, cmd, opts, flags)
     preview = preview,
     tree = tree,
     mark_id = mark_id,
+    snapshot = snapshot,
     del_mark = del_mark,
   }
 

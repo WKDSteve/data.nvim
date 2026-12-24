@@ -131,6 +131,23 @@ describe("data.filter's extmark -- every exit path cleans it up", function()
     assert.equals(0, marks_left())
   end)
 
+  it("--reg --inplace writes the filtered register over the range", function()
+    package.loaded["data.filter"] = filter_double({ "k: 1" }, nil)
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "keep", "old" })
+    vim.fn.setreg("r", '{"k":1}')
+    local msgs = capture_notify(function()
+      require("data").filter(
+        "json",
+        { range = 2, line1 = 2, line2 = 2 },
+        {},
+        { reg = "r", inplace = true }
+      )
+    end)
+    assert.same({ "keep", "k: 1" }, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
+    assert.equals(0, #msgs)
+    assert.equals(0, marks_left())
+  end)
+
   it("a cancelled filter (nil, nil) leaves no mark and says nothing", function()
     package.loaded["data.filter"] = filter_double(nil, nil)
     local msgs = capture_notify(function()
