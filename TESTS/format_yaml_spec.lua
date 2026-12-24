@@ -147,3 +147,24 @@ describe("data.format.yaml lines: written text reads back as the same value", fu
     assert.equals(decoded.over, again.over)
   end)
 end)
+
+describe("data.format.yaml to json: numbers beyond 2^53", function()
+  local json_fmt = require("data.format.json")
+
+  it("writes the source digits, not a rounded number", function()
+    local decoded = yaml_fmt.decode("a: 9007199254740993\nb: +123456789012345678901234567890")
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same(
+      { '{"a":9007199254740993,"b":123456789012345678901234567890}' },
+      json_fmt.render(decoded, "compact")
+    )
+  end)
+
+  it("refuses a spelling JSON cannot write without changing the number", function()
+    local lines, err = json_fmt.render(yaml_fmt.decode("a: 0xFFFFFFFFFFFFFFFFFF"), "compact")
+    ---@diagnostic disable-next-line: undefined-field
+    assert.is_nil(lines)
+    ---@diagnostic disable-next-line: undefined-field
+    assert.is_not_nil(err)
+  end)
+end)

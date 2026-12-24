@@ -115,8 +115,12 @@ human-readable summary, not JSON to be parsed back.
 **Numbers in `lines`/`filter`** are written as numbers, with no remark behind
 them, so a line never turns a number into a string. YAML keeps the source
 spelling (`1234567890123456789`, `1.10`, `0x1A`). JSON spells them as `compact`
-does; a whole number above 2^53 does not fit a double and shows the digits the
-double holds, which can differ from the source in the last places.
+does.
+
+**Numbers beyond 2^53** (64-bit IDs) do not fit a double. Their source digits are
+kept, in every action and in `to yaml`/`to json`. A JSON document that is nothing
+but such a number is refused, and so is `to json` for a YAML spelling JSON has no
+form for (`0x...`).
 
 **`sort` vs `pretty`:** identical output today, for all three formats. Neither
 JSON's nor YAML's decoder preserves the source's original key order, and both

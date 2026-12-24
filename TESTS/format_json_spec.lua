@@ -111,9 +111,83 @@ describe("data.format.json lines: numbers", function()
     assert.same({ "id: 9007199254740994" }, lines)
   end)
 
-  it("keeps all digits of a 19-digit ID instead of an exponent", function()
+  it("keeps the source digits of a 19-digit ID", function()
     local lines = json_fmt.render(json_fmt.decode('{"id":1234567890123456789}'), "lines")
     ---@diagnostic disable-next-line: undefined-field
-    assert.same({ "id: 1234567890123456768" }, lines)
+    assert.same({ "id: 1234567890123456789" }, lines)
+  end)
+end)
+
+describe("data.format.json: numbers beyond 2^53", function()
+  local source = table.concat({
+    '{"big":1234567890123456789,"exp":1e400,"list":[9223372036854775808,18446744073709551615,',
+    '-99999999999999999999999,9007199254740993,1],"text":"id 18446744073709551615 \\" [2"}',
+  })
+
+  local function render(mode)
+    local decoded, err = json_fmt.decode(source)
+    ---@diagnostic disable-next-line: undefined-field
+    assert.is_nil(err)
+    local lines, rerr = json_fmt.render(decoded, mode)
+    ---@diagnostic disable-next-line: undefined-field
+    assert.is_nil(rerr)
+    return lines
+  end
+
+  it("shows the source digits in lines, not a rounded or clamped number", function()
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({
+      "big: 1234567890123456789",
+      "exp: 1e400",
+      "list.1: 9223372036854775808",
+      "list.2: 18446744073709551615",
+      "list.3: -99999999999999999999999",
+      "list.4: 9007199254740993",
+      "list.5: 1",
+      'text: id 18446744073709551615 " [2',
+    }, render("lines"))
+  end)
+
+  it("writes the source digits back as numbers", function()
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({
+      '{"big":1234567890123456789,"exp":1e400,"list":[9223372036854775808,18446744073709551615,'
+        .. '-99999999999999999999999,9007199254740993,1],"text":"id 18446744073709551615 \\" [2"}',
+    }, render("compact"))
+    ---@diagnostic disable-next-line: undefined-field
+    assert.equals('  "big": 1234567890123456789,', render("pretty")[2])
+  end)
+
+  it("keeps empty objects and arrays beside such a number", function()
+    local decoded = json_fmt.decode('{"a":{},"b":[],"c":{"id":18446744073709551615}}')
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same(
+      { '{"a":{},"b":[],"c":{"id":18446744073709551615}}' },
+      json_fmt.render(decoded, "compact")
+    )
+  end)
+
+  it("refuses a document that is only such a number", function()
+    local decoded, err = json_fmt.decode("18446744073709551615")
+    ---@diagnostic disable-next-line: undefined-field
+    assert.is_nil(decoded)
+    ---@diagnostic disable-next-line: undefined-field
+    assert.is_not_nil(err)
+  end)
+
+  it("converts to YAML with the same digits", function()
+    local yaml_fmt = require("data.format.yaml")
+    local decoded = json_fmt.decode('{"id":18446744073709551615}')
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ "id: 18446744073709551615" }, yaml_fmt.render(decoded, "pretty"))
+  end)
+end)
+
+describe("data.format.json: big numbers through filter --tree", function()
+  it("keeps the digits of an item that moved up in its array", function()
+    local decoded = json_fmt.decode("[1,18446744073709551615]")
+    local pruned = require("data.filter.tree").prune(decoded, { [2] = true })
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ "[18446744073709551615]" }, json_fmt.render(pruned, "compact"))
   end)
 end)
