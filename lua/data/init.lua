@@ -233,6 +233,7 @@ local function run_ndjson(formatter, fmt, src, opts)
   local decode, render = formatter.decode, formatter.render
 
   local out, skipped = {}, 0
+  local unwritable, first_problem = 0, nil
   for i, line in ipairs(src) do
     if i == 1 then
       line = strip_bom(line)
@@ -247,6 +248,10 @@ local function run_ndjson(formatter, fmt, src, opts)
         table.move(rendered, 1, #rendered, #out + 1, out)
       else
         skipped = skipped + 1
+        if not derr then
+          unwritable = unwritable + 1
+          first_problem = first_problem or rerr
+        end
         out[#out + 1] = line
       end
     else
@@ -254,7 +259,16 @@ local function run_ndjson(formatter, fmt, src, opts)
     end
   end
 
-  if skipped > 0 then
+  if skipped > 0 and unwritable > 0 then
+    notify.warn(
+      ("%s ndjson: %d line(s) left unchanged, %d of them decoded but could not be written back (%s)"):format(
+        fmt:upper(),
+        skipped,
+        unwritable,
+        tostring(first_problem)
+      )
+    )
+  elseif skipped > 0 then
     -- A high skip ratio usually means the scope isn't actually ndjson at
     -- all (wrong command, wrong range) rather than "a few bad lines in an
     -- otherwise good log dump" -- the message should say so instead of
@@ -360,6 +374,29 @@ local function prepare(fmt, cmd, opts, flags, o)
   }
 end
 
+---@internal
+--- Gate for an action that writes the decoded document back in its own format. Comments cannot be
+--- written back, so a target that replaces the source is refused; any other target gets a copy
+--- without them, and is told so.
+---@param p Data.Prepared
+---@param prefix string
+---@return boolean proceed
+local function comments_may_go(p, prefix)
+  if not (p.formatter.has_comments and p.formatter.has_comments(p.value)) then
+    return true
+  end
+  if p.sink.kind == "inplace" or (p.sink.kind == "register" and p.sink.reg == p.source.reg) then
+    notify.error(
+      prefix
+        .. "the input has comments, which a rewrite would lose -- use --split or --out-reg for a copy without them"
+    )
+    return false
+  end
+  notify.warn(prefix .. "comments are not carried over into the result")
+  p.opts.drop_comments = true
+  return true
+end
+
 --- Format the resolved input -- the buffer scope (range, fenced block, or
 --- whole buffer) or a register (`--reg`) -- and deliver the result to the
 --- resolved target (in place, a scratch split, or a register).
@@ -377,6 +414,10 @@ function M.run(fmt, mode, cmd, opts, flags)
 
   if mode == "ndjson" then
     deliver(p.sink, p.source, run_ndjson(p.formatter, fmt, p.source.lines, p.opts), fmt, mode)
+    return
+  end
+
+  if (mode == "pretty" or mode == "sort") and not comments_may_go(p, fmt:upper() .. ": ") then
     return
   end
 
@@ -416,6 +457,12 @@ function M.convert(src_fmt, dst_fmt, cmd, opts, flags)
   if not out then
     notify.error(("%s -> %s conversion failed: %s"):format(src_fmt:upper(), dst_fmt:upper(), rerr))
     return
+  end
+
+  if p.formatter.has_comments and p.formatter.has_comments(p.value) then
+    notify.warn(
+      ("%s -> %s: comments are not carried over"):format(src_fmt:upper(), dst_fmt:upper())
+    )
   end
 
   -- The result is a `dst_fmt` document, so that is what a `--split`
@@ -683,6 +730,11 @@ function M.filter(fmt, cmd, opts, flags)
     -- exactly where it is, so the "before" is still on screen afterwards.
     notify.warn(prefix .. "--preview only applies to an in-place result -- ignored")
     preview = false
+  end
+
+  -- Asked before the clause prompt opens, not after the user has built a filter.
+  if tree and not comments_may_go(p, prefix) then
+    return
   end
 
   local mark_id, del_mark = track_scope(p.bufnr, p.source, p.sink)

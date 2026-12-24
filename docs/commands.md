@@ -78,8 +78,15 @@ literal `^M` in the result. A CR in the *middle* of a line is content and stays.
 is skipped; a rewritten scope no longer carries it.
 
 **Nothing to write** is never written: a `:YAML` scope that holds no data (only
-blank lines, comments or keys without a value) is refused, and so is a result
-of zero lines (`{}` converted to YAML). The scope stays as it was.
+blank lines or comments) is refused, and so is a result of zero lines (`{}`
+converted to YAML). The scope stays as it was. An older lib.nvim also drops keys
+without a value, so a scope made of those alone is refused too.
+
+**YAML comments** cannot be written back. `pretty`, `sort` and `filter --tree`
+refuse to replace a commented input; with `--split` or `--out-reg` they write a
+copy without the comments and say so. `to json` converts and says so too. A tab
+in the indentation is refused. Comment detection needs a lib.nvim whose YAML
+decoder notes them; with an older one the comments are dropped silently.
 
 **Read-only buffers** are perfectly good *sources* for `--split`/`--out-reg`.
 Only the in-place write needs `'modifiable'`, and that is the only place it is
