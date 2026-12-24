@@ -20,6 +20,8 @@
   aborting the rest.
 - `:JSON to yaml` / `:YAML to json` — convert the scope in place between the two
   formats that share a plain-map/array decoded shape.
+- `:JSON infer` / `:YAML infer` — derive a JSON Schema (draft-07) from the
+  document and show it in a scratch split.
 - Scope to an enclosing ` ```json `/` ```yaml `/` ```xml ` fenced code block
   (e.g. in a Markdown note) instead of the whole buffer, when
   [color_my_ascii.nvim](https://github.com/WKDSteve/color_my_ascii.nvim) is
