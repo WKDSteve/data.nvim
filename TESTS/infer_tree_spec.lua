@@ -18,6 +18,13 @@ describe("data.infer.schema", function()
     assert.equals(infer.SCHEMA_URI, infer.schema(1)["$schema"])
   end)
 
+  it("types a decoded JSON null as null, not as an empty array or object", function()
+    local value = assert(require("data.format.json").decode('{"a":null,"b":[1,null]}'))
+    local s = infer.schema(value)
+    assert.equals("null", s.properties.a.type)
+    assert.same({ { type = "null" }, { type = "integer" } }, s.properties.b.items.anyOf)
+  end)
+
   it("describes an object: properties and the keys it has as required", function()
     local s = infer.schema({ name = "a", age = 3 })
     assert.equals("object", s.type)

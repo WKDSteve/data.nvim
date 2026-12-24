@@ -19,6 +19,8 @@
 --- XML is out of scope: it has no object model (see docs/architecture.md).
 ---@see data.format.json
 
+local null = require("lib.lua.null")
+
 local M = {}
 
 M.SCHEMA_URI = "http://json-schema.org/draft-07/schema#"
@@ -27,7 +29,9 @@ M.SCHEMA_URI = "http://json-schema.org/draft-07/schema#"
 ---@param v any
 ---@return boolean
 local function is_null(v)
-  return v == nil or v == vim.NIL
+  -- `null.NULL` is what `lib.nvim.json.decode` puts in place of `vim.NIL`. It is an empty table,
+  -- so it has to be recognized before the table kinds below.
+  return v == nil or v == vim.NIL or null.is_null(v)
 end
 
 ---@internal
