@@ -103,4 +103,10 @@ describe("data.format.yaml lines: numbers", function()
     ---@diagnostic disable-next-line: undefined-field
     assert.same({ "id: 9007199254740994 (not exact)" }, lines)
   end)
+
+  it("keeps all digits of a 19-digit ID instead of an exponent", function()
+    local lines = yaml_fmt.render(yaml_fmt.decode("id: -1234567890123456789"), "lines")
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ "id: -1234567890123456768 (not exact)" }, lines)
+  end)
 end)
