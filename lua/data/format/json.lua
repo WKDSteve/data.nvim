@@ -83,7 +83,7 @@ function M.render(value, mode, opts)
   end
 
   if mode == "compact" then
-    local str, err = json_numbers.encode(value, json_encode)
+    local str, err = json_numbers.encode(value, json_encode.encode)
     if not str then
       return nil, err
     end
