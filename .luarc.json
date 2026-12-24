@@ -5,5 +5,27 @@
   "diagnostics.globals": [],
   "diagnostics.unusedLocalExclude": ["_*"],
   "workspace.checkThirdParty": false,
-  "workspace.ignoreDir": [".claude", ".deps"]
+  "workspace.ignoreDir": [".claude", ".deps"],
+  "workspace.library": [
+    "${env:VIMRUNTIME}/lua",
+    "${3rd}/luv/library",
+    "${3rd}/busted/library",
+    "${3rd}/luassert/library",
+
+    ".deps/lib.nvim/lua",
+    "../lib.nvim/lua",
+    "${env:REPOS_DIR}/lib.nvim/lua",
+
+    ".deps/color_my_ascii.nvim/lua",
+    "../color_my_ascii.nvim/lua",
+    "${env:REPOS_DIR}/color_my_ascii.nvim/lua",
+
+    ".deps/diff.nvim/lua",
+    "../diff.nvim/lua",
+    "${env:REPOS_DIR}/diff.nvim/lua",
+
+    ".deps/pickers.nvim/lua",
+    "../pickers.nvim/lua",
+    "${env:REPOS_DIR}/pickers.nvim/lua"
+  ]
 }
