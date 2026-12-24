@@ -13,6 +13,7 @@ local config = require("data.config")
 local formats = require("data.format")
 local source_scope = require("data.scope.source")
 local sink_scope = require("data.scope.sink")
+local strip_bom = require("data.util.bom")
 local raw_notify = require("lib.nvim.notify").create("[data]")
 
 local M = {}
@@ -232,7 +233,10 @@ local function run_ndjson(formatter, fmt, src, opts)
   local decode, render = formatter.decode, formatter.render
 
   local out, skipped = {}, 0
-  for _, line in ipairs(src) do
+  for i, line in ipairs(src) do
+    if i == 1 then
+      line = strip_bom(line)
+    end
     if line:find("%S") then
       local value, derr = safe_call(decode, line)
       local rendered, rerr
@@ -333,7 +337,7 @@ local function prepare(fmt, cmd, opts, flags, o)
   local value
   if o.decode ~= false then
     local derr
-    value, derr = safe_call(formatter.decode, table.concat(source.lines, "\n"))
+    value, derr = safe_call(formatter.decode, strip_bom(table.concat(source.lines, "\n")))
     if derr then
       notify.error(("%s decode failed: %s"):format(fmt:upper(), derr))
       return nil

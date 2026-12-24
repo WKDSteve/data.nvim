@@ -188,15 +188,7 @@ user-visible behaviour or lives in a dependency — a fix flips the assertion.
    same process. **data.nvim's own bug**; the assertion pins the count at two, so
    a fix takes it to zero and any *new* false error fails there instead of
    hiding behind these.
-2. **A UTF-8 BOM is never stripped, and only YAML fails quietly**
-   (`malformed_spec.lua`). JSON and XML report a confusing "character 1" /
-   "position 1" error; YAML glues the BOM onto the first key's *name* and
-   reports success, so `:YAML lines` emits a corrupt path. `data.detect.from_text`
-   also returns nil for BOM'd text, so `:Data --reg=+` on BOM'd clipboard
-   contents cannot classify it. Note that `data.scope.register.read` already
-   normalizes CRLF away, arguing it "is an artifact of where the text came from,
-   not content" — a BOM is the same artifact from the same source.
-3. **Replacing the scope line-wise mid-prompt inverts the extmark**
+2. **Replacing the scope line-wise mid-prompt inverts the extmark**
    (`filter_lifecycle_spec.lua`). The mark is created as `(s0,0)`–`(e0+1,0)`;
    when `nvim_buf_set_lines` replaces exactly that span, Neovim moves the start
    past the collapsed end, so `M.filter` asks for `[1, 0)` and the write fails
@@ -211,7 +203,7 @@ user-visible behaviour or lives in a dependency — a fix flips the assertion.
    intact, so nothing caught it — but that half is now fixed: `M.filter`
    re-reads the scope's live content, not just its position, and refuses the
    write when it no longer matches what the result was computed from.)
-4. **A tab-indented YAML child is silently promoted to the document root**
+3. **A tab-indented YAML child is silently promoted to the document root**
    (`malformed_spec.lua`). `a:` + a tab-indented `b: 1` decodes to `{b = 1}`:
    the parent key is *gone*, with no error. Defect in
    `lib.lua.yaml.simple_parse`; pinned here because `:YAML` is where a user

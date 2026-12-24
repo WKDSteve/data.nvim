@@ -358,17 +358,9 @@ describe("data.format.xml -- malformed and degenerate input", function()
   end)
 end)
 
-describe("BUG: a UTF-8 BOM is never stripped, and only YAML fails quietly", function()
-  -- `data.scope.register.read` already normalizes CRLF away, with the
-  -- rationale that it "is an artifact of where the text came from, not
-  -- content" and that the register scope exists for "I copied this out of a
-  -- ticket tool" on Windows. A BOM is the same artifact from the same source,
-  -- and nothing strips it -- not the register read, not any decoder.
-  --
-  -- For JSON and XML the consequence is only a confusing message (an error
-  -- about character 1 / position 1, where the user sees a perfectly good
-  -- brace). For YAML it is a wrong result reported as a success: the BOM
-  -- becomes part of the first key's NAME.
+describe("a leading UTF-8 BOM: the decoders keep it, the commands strip it", function()
+  -- A BOM comes with text copied out of a ticket tool, like CRLF does. The decoders do not skip it
+  -- (the first three cases pin that), so `data.init` and `data.detect` strip it before they look.
 
   it("json: reports a failure pointing at character 1", function()
     local value, err = json_fmt.decode(BOM .. '{"a":1}')
@@ -382,39 +374,50 @@ describe("BUG: a UTF-8 BOM is never stripped, and only YAML fails quietly", func
     assert.matches("position 1", err)
   end)
 
-  it("BUG: yaml glues the BOM onto the first key and reports success", function()
+  it("yaml: the decoder glues the BOM onto the first key", function()
     local value, err = yaml_fmt.decode(BOM .. "a: 1")
-    assert.is_nil(err, "BUG: no error at all")
-    assert.is_nil(value.a, "BUG: the key the user wrote is not there")
-    assert.equals(1, value[BOM .. "a"], "BUG: the BOM is part of the key name")
+    assert.is_nil(err)
+    assert.is_nil(value.a)
+    assert.equals(1, value[BOM .. "a"])
   end)
 
-  it("BUG: so :YAML lines emits a corrupt key path with no warning", function()
+  local function fresh(lines)
     for _, name in ipairs({ "data", "data.config", "data.bindings", "data.bindings.usrcmds" }) do
       package.loaded[name] = nil
     end
     require("data").setup()
     local bufnr = vim.api.nvim_create_buf(false, true)
     vim.api.nvim_set_current_buf(bufnr)
-    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { BOM .. "a: 1" })
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+    return bufnr
+  end
 
-    local msgs = capture_notify(function()
-      vim.cmd("YAML lines")
+  local cases = {
+    { cmd = "YAML pretty", line = "a: 1", want = { "a: 1" } },
+    { cmd = "JSON compact", line = '{"a":1}', want = { '{"a":1}' } },
+    { cmd = "JSON ndjson", line = '{"a":1}', want = { "{", '  "a": 1', "}" } },
+    { cmd = "XML compact", line = "<a/>", want = { "<a/>" } },
+  }
+
+  for _, case in ipairs(cases) do
+    it((":%s reads past the mark"):format(case.cmd), function()
+      local bufnr = fresh({ BOM .. case.line })
+
+      local msgs = capture_notify(function()
+        vim.cmd(case.cmd)
+      end)
+
+      assert.same(case.want, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
+      assert.equals(0, #msgs)
+      vim.api.nvim_buf_delete(bufnr, { force = true })
     end)
+  end
 
-    assert.same({ BOM .. "a: 1" }, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
-    assert.is_false(said(msgs, "decode failed"), "BUG: nothing is reported")
-    vim.api.nvim_buf_delete(bufnr, { force = true })
-  end)
-
-  it("BUG: and data.detect cannot classify BOM'd text for :Data --reg", function()
-    -- Same root cause reaching a different feature: `from_text` looks at the
-    -- first non-blank BYTE, and the BOM's bytes are not blank.
+  it("and data.detect classifies BOM'd text for :Data --reg", function()
     local detect = require("data.detect")
-    assert.is_nil(detect.from_text(BOM .. '{"a":1}'), "BUG: would be json without the BOM")
-    assert.is_nil(detect.from_text(BOM .. "a: 1"), "BUG: would be yaml without the BOM")
-    assert.is_nil(detect.from_text(BOM .. "<a/>"), "BUG: would be xml without the BOM")
-    assert.equals("json", detect.from_text('{"a":1}'), "control: the same text without a BOM")
+    assert.equals("json", detect.from_text(BOM .. '{"a":1}'))
+    assert.equals("yaml", detect.from_text(BOM .. "a: 1"))
+    assert.equals("xml", detect.from_text(BOM .. "<a/>"))
   end)
 end)
 
