@@ -74,6 +74,7 @@
 ---@field indent? integer # `pretty`/`sort` only.
 ---@field sep? string     # `lines`/`keys` only.
 ---@field drop_comments? boolean # YAML only: write a commented document without its comments.
+---@field tree? boolean   # `filter` only: keep the document's structure (`--tree`).
 
 ---@class Data.Formatter
 ---@field has_comments? fun(value: any): boolean # formats that note source comments (YAML)

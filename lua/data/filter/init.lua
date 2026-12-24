@@ -27,7 +27,7 @@ local safe_call = require("data.util.safe_call")
 --- match a leaf's own display text.
 ---@param items {path: string, value: any}[]
 ---@param rendered_lines string[] # same order/length as `items` -- both come from the same `path_flatten` traversal order
----@return {path: string, line: string}[]
+---@return {path: string, line: string, idx: integer}[]
 local function to_refine_items(items, rendered_lines)
   local out = {}
   for i, item in ipairs(items) do

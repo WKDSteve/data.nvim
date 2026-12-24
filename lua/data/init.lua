@@ -612,7 +612,7 @@ end
 ---@param out string[]
 ---@param before string[]
 ---@param apply boolean|nil
----@param problem string|nil
+---@param problem Data.Problem|nil
 local function on_preview_answer(ctx, out, before, apply, problem)
   if problem then
     report(problem, ctx.prefix)
@@ -823,7 +823,7 @@ function M.infer(fmt, cmd, opts, flags)
   if not p then
     return
   end
-  local json = formats.get("json")
+  local json = assert(formats.get("json"), "the json formatter is built in")
   local schema = require("data.infer").schema(p.value)
   local out, rerr = safe_call(json.render, schema, "pretty", p.opts)
   if not out then
