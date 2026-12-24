@@ -54,7 +54,8 @@ more. How to use the commands is in [commands.md](commands.md).
 
 | Term | Meaning here | More |
 | --- | --- | --- |
-| **lib.nvim** | Shared base of the plugins of this family; holds the decoders, encoders and the command layer used here. | [lib.nvim](https://github.com/WKDSteve/lib.nvim) |
+| **lib.nvim** | Shared base of the plugins of this family: command layer, notifications, file writes, progress. | [lib.nvim](https://github.com/WKDSteve/lib.nvim) |
 | **color_my_ascii.nvim** | Tells data.nvim which fenced block the cursor is in; optional. | [integrations.md](integrations.md) |
 | **pickers.nvim** | Its `refine` filter stack runs `filter`; required for that action only. | [integrations.md](integrations.md) |
 | **diff.nvim** | Draws the diff of `filter --preview`; required for that flag only. | [integrations.md](integrations.md) |
+| **testing.nvim** | Test runner of this family; runs the specs headless. | [testing.nvim](https://github.com/WKDSteve/testing.nvim) |
