@@ -185,7 +185,7 @@ describe("data.health.check -- the Neovim version gate", function()
     --- Test double: restored immediately below.
     ---@diagnostic disable-next-line: duplicate-set-field
     vim.fn.has = function(what)
-      if what == "nvim-0.9" then
+      if what == "nvim-0.11" then
         return 0
       end
       return orig_has(what)
@@ -197,7 +197,7 @@ describe("data.health.check -- the Neovim version gate", function()
     vim.fn.has = orig_has
 
     assert.is_true(ok)
-    assert.is_true(reported(calls, "warn", "targets Neovim 0.9+"))
+    assert.is_true(reported(calls, "warn", "targets Neovim 0.11+"))
     assert.is_false(reported(calls, "error", "Neovim"), "an old Neovim is a warning, not an error")
   end)
 end)

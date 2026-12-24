@@ -22,7 +22,7 @@ whole buffer or a Visual selection: pretty-print, collapse to one line
 input can also come from a register instead of the buffer, and the result
 can go to a scratch split or another register -- see |data-scope|.
 
-Requires Neovim 0.9+ and `lib.nvim` (hard dependency).
+Requires Neovim 0.11+ and `lib.nvim` (hard dependency).
 
 ==============================================================================
 2. SETUP                                                          *data-setup*

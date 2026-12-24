@@ -1,7 +1,6 @@
 # Requirements
 
-- Neovim **0.9+** (uses `vim.json.decode`/`vim.json.encode`'s `vim.NIL` sentinel and
-  `vim.health`).
+- Neovim **0.11+** (the minimum of `lib.nvim`).
 - [`lib.nvim`](https://github.com/WKDSteve/lib.nvim) — **hard dependency**, not
   optional. data.nvim's `:JSON`/`:YAML`/`:XML` commands are built on
   `lib.nvim.bindings.usercmd.composer`; `lines`/`keys` need `lib.lua.tables.path_flatten`,
