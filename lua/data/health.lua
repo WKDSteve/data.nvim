@@ -25,10 +25,10 @@ function M.check()
 
   start("data.nvim")
 
-  if vim.fn.has("nvim-0.9") == 1 then
+  if vim.fn.has("nvim-0.11") == 1 then
     ok("Neovim " .. tostring(vim.version()))
   else
-    warn("data.nvim targets Neovim 0.9+", { "Upgrade Neovim to 0.9+" })
+    warn("data.nvim targets Neovim 0.11+", { "Upgrade Neovim to 0.11+" })
   end
 
   if pcall(require, "lib.nvim.bindings.usercmd.composer") then
