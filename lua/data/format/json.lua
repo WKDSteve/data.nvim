@@ -11,6 +11,7 @@ local null = require("lib.lua.null")
 local oneline = require("data.util.oneline")
 local number = require("data.util.number")
 local spelling = require("data.util.spelling")
+local json_numbers = require("data.util.json_numbers")
 
 local M = {}
 
@@ -47,7 +48,7 @@ end
 ---@return any decoded
 ---@return string|nil err
 function M.decode(text)
-  return json.decode(text)
+  return json_numbers.decode(text, json.decode)
 end
 
 --- Render a decoded value in one of data.nvim's JSON modes.
@@ -72,7 +73,9 @@ function M.render(value, mode, opts)
     if type(indent) ~= "number" or indent < 1 then
       indent = 2
     end
-    local str, err = json_encode.pretty(value, { indent = indent })
+    local str, err = json_numbers.encode(value, function(v)
+      return json_encode.pretty(v, { indent = indent })
+    end)
     if not str then
       return nil, err
     end
@@ -80,7 +83,7 @@ function M.render(value, mode, opts)
   end
 
   if mode == "compact" then
-    local str, err = json_encode(value)
+    local str, err = json_numbers.encode(value, json_encode)
     if not str then
       return nil, err
     end
