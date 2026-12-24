@@ -174,6 +174,11 @@ local TEXT_MODES = { lines = true, keys = true, filter = true }
 ---@param prefix? string # passed through to `report`
 ---@return nil
 local function deliver(sink, source, lines, fmt, mode, prefix)
+  -- An empty result (an empty JSON object rendered as YAML) would delete the scope in place.
+  if #lines == 0 then
+    notify.warn((prefix or "") .. "the result is empty -- nothing written")
+    return
+  end
   local ok, problem, note = sink_scope.write(sink, source, lines, {
     filetype = (not TEXT_MODES[mode]) and fmt or nil,
     label = ("%s %s%s"):format(fmt, mode, source.reg and (" (" .. source.reg .. ")") or ""),
@@ -331,6 +336,12 @@ local function prepare(fmt, cmd, opts, flags, o)
     value, derr = safe_call(formatter.decode, table.concat(source.lines, "\n"))
     if derr then
       notify.error(("%s decode failed: %s"):format(fmt:upper(), derr))
+      return nil
+    end
+    -- The YAML decoder returns an empty table only when it found no data at all: blank lines,
+    -- comments, or keys without a value. Writing that back would delete the scope.
+    if fmt == "yaml" and type(value) == "table" and next(value) == nil then
+      notify.error("YAML decode failed: no data (only blank lines, comments or empty values)")
       return nil
     end
   end

@@ -418,15 +418,9 @@ describe("BUG: a UTF-8 BOM is never stripped, and only YAML fails quietly", func
   end)
 end)
 
-describe("BUG: :YAML over a blank scope silently DELETES it", function()
-  -- The one outcome this whole file exists to catch: a document that was not
-  -- what the user thought, changing the buffer, reporting nothing.
-  --
-  -- Chain: whitespace decodes to `{}` (no error), `render` turns `{}` into
-  -- ZERO lines, and `data.scope.sink`'s in-place write replaces the span with
-  -- those zero lines -- which deletes it. JSON and XML refuse the very same
-  -- input with a decode error and leave the scope alone, so this is a
-  -- per-format inconsistency as well as a data-loss path.
+describe(":YAML over a scope without data leaves it alone", function()
+  -- Whitespace, comments and keys without a value decode to `{}`, which renders as ZERO lines:
+  -- written in place that would delete the scope. It is refused, like JSON and XML refuse it.
 
   local bufnr
 
@@ -445,29 +439,36 @@ describe("BUG: :YAML over a blank scope silently DELETES it", function()
     end
   end)
 
-  it("BUG: a blank line inside a selection is removed, without a word", function()
-    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "keep me", "   ", "keep me too" })
+  local cases = {
+    { name = "a blank line", lines = { "keep me", "   ", "keep me too" }, cmd = "2YAML pretty" },
+    { name = "a blank block", lines = { "a", "  ", "\t", "b" }, cmd = "2,3YAML pretty" },
+    { name = "a comment-only file", lines = { "# note" }, cmd = "YAML pretty" },
+    { name = "a key without a value", lines = { "password:" }, cmd = "YAML sort" },
+    { name = "a comment converted to JSON", lines = { "# note" }, cmd = "YAML to json" },
+  }
+
+  for _, case in ipairs(cases) do
+    it(("refuses %s"):format(case.name), function()
+      vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, case.lines)
+
+      local msgs = capture_notify(function()
+        vim.cmd(case.cmd)
+      end)
+
+      assert.same(case.lines, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
+      assert.is_true(said(msgs, "no data"))
+    end)
+  end
+
+  it("an empty JSON object converted to YAML is not written as nothing", function()
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "{}" })
 
     local msgs = capture_notify(function()
-      vim.cmd("2YAML pretty")
+      vim.cmd("JSON to yaml")
     end)
 
-    assert.same(
-      { "keep me", "keep me too" },
-      vim.api.nvim_buf_get_lines(bufnr, 0, -1, false),
-      "BUG: the selected line is gone, not reformatted"
-    )
-    assert.is_false(said(msgs, "decode failed"), "BUG: and nothing was reported")
-  end)
-
-  it("BUG: a multi-line blank selection is removed wholesale", function()
-    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "a", "  ", "\t", "  ", "b" })
-
-    capture_notify(function()
-      vim.cmd("2,4YAML pretty")
-    end)
-
-    assert.same({ "a", "b" }, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), "BUG: three lines")
+    assert.same({ "{}" }, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
+    assert.is_true(said(msgs, "nothing written"))
   end)
 
   it("control: :JSON refuses the identical scope and leaves it intact", function()
