@@ -67,6 +67,104 @@ function M.decode(text)
   return yaml.simple_parse(text)
 end
 
+---@internal
+--- Length of the quoted scalar that starts `s`, or nil when it is not closed on this line.
+---@param s string
+---@return integer|nil
+local function quoted_length(s)
+  local quote = s:sub(1, 1)
+  local i = 2
+  while i <= #s do
+    local c = s:sub(i, i)
+    if quote == '"' and c == "\\" then
+      i = i + 2
+    elseif c ~= quote then
+      i = i + 1
+    elseif quote == "'" and s:sub(i + 1, i + 1) == "'" then
+      i = i + 2
+    else
+      return i
+    end
+  end
+  return nil
+end
+
+---@internal
+--- Split the content of a line (list marker already removed) into its key and value.
+---@param s string
+---@return string|nil key # nil when `s` is not a mapping entry
+---@return string value
+local function split_entry(s)
+  local first = s:sub(1, 1)
+  if first == "[" or first == "{" then
+    return nil, s
+  end
+  if first == '"' or first == "'" then
+    local len = quoted_length(s)
+    local rest = len and s:sub(len + 1):match("^%s*:(.*)$")
+    if rest and (rest == "" or rest:find("^%s")) then
+      return s:sub(1, len), (rest:gsub("^%s+", ""))
+    end
+    return nil, s
+  end
+  local from = 1
+  while true do
+    local at = s:find(":", from, true)
+    if not at or s:sub(1, at):find("%s#") then
+      return nil, s
+    end
+    local after = s:sub(at + 1, at + 1)
+    if after == "" or after:find("%s") then
+      return s:sub(1, at - 1), (s:sub(at + 1):gsub("^%s+", ""))
+    end
+    from = at + 1
+  end
+end
+
+--- Find the first flow collection (`[...]`, `{...}`) or tag (`!...`) of a YAML document.
+--- `lib.lua.yaml` reads both as plain text, so the decoded value cannot tell them from a string:
+--- the source has to. Quoted scalars, block scalars and comments hold text, not YAML.
+---@param text string # a document that `decode` accepted
+---@return { line: integer, kind: "flow value"|"tag" }|nil
+function M.find_opaque(text)
+  local lineno = 0
+  local block_column -- lines indented deeper than this belong to a block scalar
+  for line in (text .. "\n"):gmatch("(.-)\n") do
+    lineno = lineno + 1
+    local spaces, content = line:match("^( *)(.-)%s*$")
+    local column = #spaces
+    if content == "" or (block_column and column > block_column) then
+      content = ""
+    else
+      block_column = nil
+      while content:find("^%-%s") do
+        local marker = content:match("^%-%s+")
+        column, content = column + #marker, content:sub(#marker + 1)
+      end
+    end
+
+    if content:sub(1, 1) == "#" then
+      content = ""
+    end
+
+    local key, value = split_entry(content)
+    for _, part in ipairs({ key or "", value }) do
+      local first = part:sub(1, 1)
+      if first == "[" or first == "{" then
+        return { line = lineno, kind = "flow value" }
+      end
+      if first == "!" then
+        return { line = lineno, kind = "tag" }
+      end
+    end
+    if value:find("^[|>][-+%d]*$") or value:find("^[|>][-+%d]*%s+#") then
+      -- under `- |` the column is that of the value itself, its text may start left of it
+      block_column = key and column or #spaces
+    end
+  end
+  return nil
+end
+
 --- Whether the decoded text had comments, which no rewrite can carry over. `lib.lua.yaml` notes
 --- that on the root table's metatable; an older lib.nvim notes nothing (and encodes without them).
 ---@param value any
