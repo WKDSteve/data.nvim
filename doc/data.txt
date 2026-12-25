@@ -122,7 +122,8 @@ copy without the comments and say so); `to json` converts and says so.
 A JSON object with the same key twice is not written back, since only the last
 value is read: an action that replaces its input refuses it and names the line
 and the key. With `--split`/`--out-reg` it makes the copy and warns; `ndjson`
-leaves the line as it is.
+leaves the line as it is. The same goes for a number JSON does not allow
+(`007`, `0x1F`, `+1`, `1.`, `-.5`, `NaN`, `Infinity`).
 
 :Data offers pretty/lines/keys/sort/filter with the format auto-detected
 (fenced block under the cursor, the register's own first non-blank line

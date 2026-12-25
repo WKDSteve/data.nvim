@@ -91,6 +91,12 @@ replaces its input refuses it and names the line in the file and the key; `"a"` 
 anyway, with a warning, and `infer` works the same way. `ndjson` leaves such a line
 as it is and reports it.
 
+**Numbers JSON does not allow** are treated in the same way: the decoder reads
+`007`, `0x1F`, `+1`, `1.`, `-.5`, `NaN` and `Infinity`, but another program may not,
+or may read another value. So is text behind a NUL character, which the decoder
+does not read. A comma before a closing bracket, a comment and `.5` are no JSON
+for the decoder either: such a document is refused by every action.
+
 **YAML comments** cannot be written back. `pretty`, `sort` and `filter --tree`
 refuse to replace a commented input; with `--split` or `--out-reg` they write a
 copy without the comments and say so. `to json` converts and says so too. A tab

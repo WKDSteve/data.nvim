@@ -283,9 +283,10 @@ describe("data.convert -- the direct-call contract", function()
     -- A YAML document that decodes to a bare scalar has no JSON rendering
     -- failure, so the reportable case is the other direction: a value the
     -- target encoder refuses.
+    -- With --split: in place, a NaN is refused before the conversion.
     vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "NaN" })
     local msgs = capture_notify(function()
-      require("data").convert("json", "yaml", no_range())
+      require("data").convert("json", "yaml", no_range(), {}, { split = true })
     end)
     assert.is_true(said(msgs, "conversion failed"), "named as a conversion, not a render")
     assert.same({ "NaN" }, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
