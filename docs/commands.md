@@ -171,6 +171,18 @@ untouched, with a warning. `pickers.nvim` not installed is the one way any
 `data.nvim` command fails outright rather than degrading — see
 [integrations.md](integrations.md).
 
+**What `filter` does to the parts it keeps:**
+
+- Without `--tree` the result is a list of texts, not a document, so the quotes
+  of a string are gone. In YAML `'q'` becomes `q`, `~` becomes `null`, `''` becomes
+  nothing, and the string `"~"` looks like a null.
+- `--tree` on JSON keeps numbers as they were written, but not strings: the value
+  is the same, its escapes may not be (`\u00e9` becomes `é`, `\/` becomes `/`).
+- `--tree` on YAML keeps the spelling of scalars and quotes. It sorts the keys,
+  drops blank lines and writes its own indentation. A form feed at the end of a
+  line is dropped, and so is the carriage return in a file that mixes CRLF and LF:
+  it has LF afterwards. A file that is CRLF throughout stays so.
+
 **`filter --preview`:** show the result as a unified diff against the scope as
 it stands, and write it only after an `Apply`/`Discard` prompt — so a filter
 that removes more than you meant can be thrown away before it lands. Backed by
