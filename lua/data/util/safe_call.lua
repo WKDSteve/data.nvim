@@ -14,10 +14,11 @@
 ---@param c any
 ---@return any result_or_nil
 ---@return string|nil err
+---@return any more # a third value, such as the notes of the JSON decoder
 return function(fn, a, b, c)
-  local ok, r1, r2 = pcall(fn, a, b, c)
+  local ok, r1, r2, r3 = pcall(fn, a, b, c)
   if not ok then
     return nil, tostring(r1)
   end
-  return r1, r2
+  return r1, r2, r3
 end

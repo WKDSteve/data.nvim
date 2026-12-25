@@ -1,15 +1,40 @@
 ---@module 'data.util.json_numbers'
---- Keeps JSON numbers a double cannot hold. `vim.json.decode` rounds an integer
---- beyond 2^53 and clamps one beyond 2^63 to another number, without a word.
---- So such a number is taken out of the text before decoding, its digits are
---- kept beside the value (see `data.util.spelling`), and they are put back in
---- when the document is written.
+--- Keeps the spelling of JSON numbers. A Lua double does not say whether the
+--- source wrote `1.10` or `1.1`, `1.0` or `1`, `1e3` or `1000`, and it rounds
+--- what does not fit (`0.12345678901234567890`, `1e-400`, an integer beyond
+--- 2^53). So the source text of every number the encoder would write otherwise is
+--- kept beside the value (see `data.util.spelling`) and put back in when the
+--- document is written. The value itself stays the one the decoder read.
 
+local json_encode = require("lib.lua.json.encode")
 local spelling = require("data.util.spelling")
 
 local M = {}
 
 local LIMIT = 2 ^ 53
+
+---@internal
+--- Whether `text` is a whole number every encoder writes in just this way.
+---@param text string
+---@return boolean
+local function is_plain_integer(text)
+  return #text <= 15 and (text == "0" or text:find("^%-?[1-9]%d*$") ~= nil)
+end
+
+---@internal
+--- Whether `text` is a number by the grammar of JSON.
+---@param text string
+---@return boolean
+local function is_number(text)
+  if is_plain_integer(text) then
+    return true
+  end
+  local int, rest = text:match("^%-?(%d+)(.*)$")
+  if not int or (#int > 1 and int:byte() == 48) then
+    return false
+  end
+  return (rest:gsub("^%.%d+", ""):gsub("^[eE][-+]?%d+$", "")) == ""
+end
 
 ---@internal
 --- Whether the number written as `text` may not survive as a double. Words
@@ -50,99 +75,190 @@ local function marker()
 end
 
 ---@internal
---- Replace every too big number outside a string of `text` (valid JSON) by a
---- marker string.
+--- Whether the encoder writes `value` as `token`. The first two answers are
+--- shortcuts for the common decimals: `%.14g`, which is `tostring`, agrees with
+--- the encoder for up to 14 digits without an exponent.
+---@param value number
+---@param token string # a JSON number read as `value`
+---@return boolean
+local function is_written_as(value, token)
+  if token:find("%.%d*0$") then
+    return false
+  end
+  if tostring(value) == token and not token:find("e", 1, true) then
+    return true
+  end
+  return json_encode(value) == token
+end
+
+---@internal
+--- Keep `token` as the source text of the number `tbl[key]`.
+---@param tbl table|nil # nil: the decoder dropped this container
+---@param key any
+---@param token string
+local function remember(tbl, key, token)
+  local value = tbl and tbl[key]
+  if type(value) ~= "number" then
+    return
+  end
+  ---@cast tbl table
+  local meta = getmetatable(tbl)
+  local raws = meta and meta.__yaml_raw
+  if raws and raws[key] then
+    raws[key] = nil -- a key that comes twice: the last one counts
+  end
+  if is_plain_integer(token) then
+    return
+  end
+  local big = too_big(token)
+  if big then
+    -- The decoder clamps an integer beyond 2^63 to another number.
+    value = tonumber(token)
+    tbl[key] = value
+  end
+  if not big and is_written_as(value, token) then
+    return
+  end
+  if not raws then
+    raws = {}
+    setmetatable(tbl, { __yaml_raw = raws })
+  end
+  raws[key] = { value = value, text = token, plain = not big }
+end
+
+---@internal
+--- The position after the string that starts at `at`.
 ---@param text string
----@param mark string
----@return string substituted
----@return string[] numbers # source text of marker `i`
-local function take_out(text, mark)
-  local parts, numbers = {}, {}
-  local copied, pos = 1, 1
+---@param at integer
+---@return integer
+local function after_string(text, at)
+  local i = at + 1
   while true do
-    local at = text:find('["%w%+%-%.]', pos)
-    if not at then
-      break
+    local stop = text:find('["\\]', i)
+    if not stop then
+      return #text + 1
     end
-    if text:sub(at, at) == '"' then
-      local i = at + 1
-      while true do
-        local stop = text:find('["\\]', i)
-        if not stop or text:sub(stop, stop) == '"' then
-          pos = (stop or #text) + 1
-          break
-        end
-        i = stop + 2
+    if text:byte(stop) == 34 then
+      return stop + 1
+    end
+    i = stop + 2
+  end
+end
+
+---@internal
+--- Go through `text` (which the decoder accepted) and `holder[1]`, the value it
+--- gave, side by side, and keep the spelling of the numbers.
+---@param text string
+---@param holder table
+local function scan(text, holder)
+  -- The containers around `pos`: the decoded table, the key or index reached
+  -- in it, whether it is an object.
+  local tables, keys, objects = { holder }, { 0 }, { false }
+  local depth, pos = 1, 1
+  local want_key = false
+
+  while true do
+    local at = text:find("[^%s,:]", pos)
+    if not at then
+      return
+    end
+    local c = text:byte(at)
+    if want_key and c == 34 then
+      pos = after_string(text, at)
+      local key = text:sub(at + 1, pos - 2)
+      if key:find("\\", 1, true) then
+        key = vim.json.decode(text:sub(at, pos - 1))
       end
+      keys[depth] = key
+      want_key = false
+    elseif c == 125 or c == 93 then -- } ]
+      depth = depth - 1
+      pos = at + 1
+      want_key = objects[depth]
     else
-      local token = text:match("^[%w%+%-%.]+", at)
-      pos = at + #token
-      if too_big(token) then
-        numbers[#numbers + 1] = token
-        parts[#parts + 1] = text:sub(copied, at - 1)
-        parts[#parts + 1] = ('"\\u0001%s%d"'):format(mark, #numbers)
-        copied = pos
+      if not objects[depth] then
+        keys[depth] = keys[depth] + 1
+      end
+      if c == 34 then
+        pos = after_string(text, at)
+        want_key = objects[depth]
+      elseif c == 123 or c == 91 then -- { [
+        local outer = tables[depth]
+        local inner = outer and outer[keys[depth]]
+        depth = depth + 1
+        tables[depth] = type(inner) == "table" and inner or false
+        keys[depth] = 0
+        objects[depth] = c == 123
+        pos = at + 1
+        want_key = objects[depth]
+      else
+        local token = text:match("^[%w%+%-%.]+", at)
+        if not token then
+          return -- a NUL character: the decoder read no further
+        end
+        pos = at + #token
+        if is_number(token) or too_big(token) then
+          remember(tables[depth], keys[depth], token)
+        end
+        want_key = objects[depth]
       end
     end
   end
-  parts[#parts + 1] = text:sub(copied)
-  return table.concat(parts), numbers
 end
 
---- `decode(text)`, with the source digits of too big numbers kept.
+--- What `decode` found out about a text besides its value.
+---@class Data.JsonNotes
+---@field spelled? string # the text is a single number, which the encoder would write otherwise
+
+--- `decode(text)`, with the source spelling of the numbers kept.
 ---@param text string
 ---@param decode fun(text: string): any, string|nil
 ---@return any value
 ---@return string|nil err
+---@return Data.JsonNotes|nil notes
 function M.decode(text, decode)
-  -- The text as it is goes first: its errors name the right places.
   local value, err = decode(text)
   if err then
     return nil, err
   end
-  local mark = marker()
-  local substituted, numbers = take_out(text, mark)
-  if #numbers == 0 then
-    return value, nil
-  end
-  if type(value) ~= "table" then
+  local holder = { value }
+  scan(text, holder)
+  local spelled = type(value) == "number" and spelling.of(holder, 1) or nil
+  if spelled and too_big(spelled) then
     return nil, "a single number beyond 2^53 cannot be kept exactly"
   end
-  value, err = decode(substituted)
-  if err then
-    return nil, err
-  end
-
-  local prefix = "\1" .. mark
-  local function restore(tbl)
-    local raws = {}
-    for k, v in pairs(tbl) do
-      if type(v) == "table" then
-        restore(v)
-      elseif type(v) == "string" and v:sub(1, #prefix) == prefix then
-        local source = numbers[tonumber(v:sub(#prefix + 1))]
-        raws[k] = { value = tonumber(source), text = source }
-      end
-    end
-    if next(raws) == nil then
-      return
-    end
-    for k, raw in pairs(raws) do
-      tbl[k] = raw.value
-    end
-    setmetatable(tbl, { __yaml_raw = raws })
-  end
-  restore(value)
-  return value, nil
+  return value, nil, { spelled = spelled }
 end
 
---- `encode(value)`, with too big numbers written as their source wrote them
---- (from a JSON or a YAML document).
+---@internal
+--- The JSON spelling of the number `n`, which its source (JSON or YAML) wrote
+--- as `source`; nil when the encoder can write it.
+---@param n number
+---@param source string
+---@return string|nil json
+---@return string|nil err # JSON has no form for `source`, and the encoder would change the number
+local function kept(n, source)
+  local json = as_json(source)
+  if json and tonumber(json) == n then
+    return not is_plain_integer(json) and json or nil
+  end
+  if too_big(source) then
+    return nil, ("cannot write %s as a JSON number without changing it"):format(source)
+  end
+  return nil
+end
+
+--- `encode(value)`, with the numbers written as their source wrote them (a JSON
+--- or a YAML document).
 ---@param value any
 ---@param encode fun(value: any): string|nil, string|nil
+---@param spelled? string # the source text of `value`, when that is a single number
 ---@return string|nil text
 ---@return string|nil err
-function M.encode(value, encode)
+function M.encode(value, encode, spelled)
+  if type(value) == "number" and spelled then
+    return as_json(spelled), nil
+  end
   local mark = marker()
   local numbers, problem = {}, nil
 
@@ -157,14 +273,12 @@ function M.encode(value, encode)
         new = walk(v)
       elseif type(v) == "number" then
         local source = spelling.of(tbl, k)
-        if source and too_big(source) then
-          local json = as_json(source)
+        if source then
+          local json, err = kept(v, source)
+          problem = problem or err
           if json then
             numbers[#numbers + 1] = json
             new = "\1" .. mark .. #numbers
-          else
-            problem = problem
-              or ("cannot write %s as a JSON number without changing it"):format(source)
           end
         end
       end
@@ -193,6 +307,62 @@ function M.encode(value, encode)
   return (text:gsub(pattern, function(i)
     return numbers[tonumber(i)]
   end))
+end
+
+---@internal
+--- The decimal number `text` stands for, spelled in one way only.
+---@param text string # a JSON number
+---@return string
+local function decimal(text)
+  local sign, int, frac, exp = text:match("^(%-?)(%d+)%.?(%d*)[eE]?([-+]?%d*)$")
+  local digits = (int .. frac):gsub("^0+", "")
+  local short = digits:gsub("0+$", "")
+  if short == "" then
+    return "0"
+  end
+  return ("%s%se%.0f"):format(sign, short, (tonumber(exp) or 0) - #frac + #digits - #short)
+end
+
+---@internal
+--- Whether YAML gets the number as the encoder writes it. Many YAML 1.1 readers
+--- take `1e3` for a string, so an exponent is written out where the encoder can do
+--- that without changing the number (not for `1e-400` or `1e-7`).
+---@param n number
+---@param text string
+---@return boolean
+local function respell_for_yaml(n, text)
+  if not text:find("[eE]") or too_big(text) then
+    return false
+  end
+  local written = json_encode(n)
+  return written ~= nil and not written:find("e", 1, true) and decimal(written) == decimal(text)
+end
+
+--- Prepare a decoded JSON document for the YAML encoder (changes `value`).
+---@param value any
+---@param spelled? string # the source text of `value`, when that is a single number
+---@return string|nil spelled # what is left of it
+function M.for_yaml(value, spelled)
+  if type(value) == "number" then
+    return spelled and not respell_for_yaml(value, spelled) and spelled or nil
+  end
+  local function walk(tbl)
+    local meta = getmetatable(tbl)
+    for key, raw in pairs(meta and meta.__yaml_raw or {}) do
+      if respell_for_yaml(raw.value, raw.text) then
+        meta.__yaml_raw[key] = nil
+      end
+    end
+    for _, v in pairs(tbl) do
+      if type(v) == "table" then
+        walk(v)
+      end
+    end
+  end
+  if type(value) == "table" then
+    walk(value)
+  end
+  return nil
 end
 
 return M

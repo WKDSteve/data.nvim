@@ -36,7 +36,7 @@ more. How to use the commands is in [commands.md](commands.md).
 | **YAML subset** | The YAML read here is deliberately small: no anchors, flow style or block scalars. Comments cannot be written back. | [scope.md](scope.md) |
 | **XML element tree** | XML is handled as `{tag, attrs, children}`, not as a JSON-like object, so paths look like `children.1.attrs.id`. Namespaces are not resolved, a DOCTYPE is skipped. | [architecture.md](architecture.md) |
 | **Null** | An explicit `null` in JSON or YAML, kept as a value so that a key is not lost. | [architecture.md](architecture.md) |
-| **Large numbers** | Numbers beyond 2^53, such as 64-bit IDs, keep their source digits instead of being rounded. | [commands.md](commands.md) |
+| **Number spelling** | Numbers are written back as the source had them (`1.10`, `1e3`), and those a double cannot hold, such as 64-bit IDs, are not rounded. | [commands.md](commands.md) |
 | **CRLF** | Windows line ending; removed from register input. | [MDN](https://developer.mozilla.org/en-US/docs/Glossary/CRLF) |
 | **BOM** (byte order mark) | Invisible bytes at the start of some UTF-8 text; skipped on input, and a rewritten scope no longer has them. | [Unicode FAQ](https://www.unicode.org/faq/utf_bom.html) |
 

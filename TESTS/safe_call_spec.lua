@@ -44,16 +44,15 @@ describe("data.util.safe_call -- the non-throwing path", function()
     assert.equals("but also a warning", err)
   end)
 
-  it("drops a THIRD return value, which no caller here has", function()
-    -- Documented limit rather than a defect: the two call sites wrap
-    -- `decode`/`render`/`path_flatten`, all of which return two values. Pinned
-    -- so that adding a third-value contract upstream shows up here first.
-    local a, b, c = safe_call(function()
-      return 1, 2, 3
+  it("hands on a third return value and no fourth", function()
+    -- The JSON decoder returns `(value, err, notes)`; nothing here returns more.
+    local a, b, c, d = safe_call(function()
+      return 1, 2, 3, 4
     end)
     assert.equals(1, a)
     assert.equals(2, b)
-    assert.is_nil(c)
+    assert.equals(3, c)
+    assert.is_nil(d)
   end)
 
   it("returns nothing for a function that returns nothing", function()

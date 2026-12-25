@@ -192,6 +192,9 @@ function M.render(value, mode, opts)
     if type(indent) ~= "number" or indent < 1 then
       indent = 2
     end
+    if type(value) == "number" and opts.spelled then
+      return { opts.spelled }, nil
+    end
     local str, err = yaml.encode(value, { indent = indent, drop_comments = opts.drop_comments })
     if not str then
       return nil, err

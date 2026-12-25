@@ -93,6 +93,7 @@ binds `config`/`format`/`scope.source`/`scope.sink` to upvalues at load time
 | `scope/register.lua` | `scope_register_spec`, `scope_register_edge_spec` |
 | `config/init.lua` + `DEFAULTS.lua` | `config_spec`, `config_validate_spec` |
 | `util/oneline.lua` | `oneline_spec` |
+| `util/json_numbers.lua`, `util/spelling.lua` | `json_spelling_spec` (also random documents; the seed is printed, `DATA_SPEC_SEED=<n>` repeats a run), `format_json_spec`, `format_yaml_spec`, `lib_yaml_spec` |
 | `util/safe_call.lua` | `safe_call_spec` |
 | `util/bom.lua` | `malformed_spec` |
 | `health.lua` | `health_spec`, `health_deps_spec` |

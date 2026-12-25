@@ -19,19 +19,30 @@ local M = {}
 --- `data.util.safe_call`'s own doc comment for why this isn't
 --- `lib.nvim.safe_api.safe_call` instead.
 local safe_call = require("data.util.safe_call")
+local number = require("data.util.number")
+local spelling = require("data.util.spelling")
 
 ---@internal
 --- One `pickers.refine` item per flattened leaf: `path` for path-only
 --- clauses, `line` for the pre-rendered "path: value" text (exactly what
 --- `<Verb> lines` would have shown for the same leaf), so a clause can also
---- match a leaf's own display text.
+--- match a leaf's own display text. Where that shows a number in the spelling of
+--- the source, `match` has it in the encoder's: a clause compares values, so
+--- `1000` finds `1e3`.
 ---@param items {path: string, value: any}[]
 ---@param rendered_lines string[] # same order/length as `items` -- both come from the same `path_flatten` traversal order
----@return {path: string, line: string, idx: integer}[]
-local function to_refine_items(items, rendered_lines)
+---@param plain table<integer, true> # leaves to match by value, see `data.util.spelling`
+---@return {path: string, line: string, match?: string, idx: integer}[]
+local function to_refine_items(items, rendered_lines, plain)
   local out = {}
   for i, item in ipairs(items) do
-    out[i] = { path = item.path, line = rendered_lines[i], idx = i }
+    local line = rendered_lines[i]
+    out[i] = {
+      path = item.path,
+      line = line,
+      match = plain[i] and (item.path .. ": " .. number(item.value)) or nil,
+      idx = i,
+    }
   end
   return out
 end
@@ -89,7 +100,11 @@ function M.run(formatter, value, opts, on_done, fopts)
     return
   end
 
-  local refine_items = to_refine_items(items, rendered)
+  local _, plain = spelling.leaves(value)
+  if opts.spelled then
+    plain[1] = true
+  end
+  local refine_items = to_refine_items(items, rendered, plain)
 
   -- Everything past this point calls into pickers.refine's own API
   -- (`Handle:prompt`/`:is_active`/`:apply`), a third-party plugin this
@@ -102,7 +117,7 @@ function M.run(formatter, value, opts, on_done, fopts)
         return it.path
       end,
       line = function(it)
-        return it.line
+        return it.match or it.line
       end,
     },
   })
