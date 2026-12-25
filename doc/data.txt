@@ -45,8 +45,9 @@ Calling setup() merges your options over the defaults and defines the
 :[range]XML  [action] [args] [flags]
 :[range]Data [action] [args] [flags]
 
-Range-aware: no range acts on the whole buffer, a Visual selection or an
-explicit `:N,M` range acts only on those lines.
+Range-aware: a Visual selection or an explicit `:N,M` range acts only on those
+lines; without one, a matching fenced block under the cursor is the scope, else
+the whole buffer (see |data-scope|).
 
     :JSON / :YAML / :XML         same as pretty
     pretty [indent]               pretty-print (default 2-space indent)

@@ -1,9 +1,11 @@
 # Commands
 
 `:JSON`, `:YAML`, `:XML`, `:Data`, each `[action] [args] [flags]` — range-aware:
-no range acts on the whole buffer, a visual selection or an explicit `:N,M` range
-acts only on those lines. All four are built on `lib.nvim.bindings.usercmd.composer`,
-so every action and flag below also has `<Tab>` completion.
+a visual selection or an explicit `:N,M` range acts only on those lines; without
+one, a matching fenced block under the cursor is the scope (see
+[integrations.md](integrations.md)), else the whole buffer. All four are built on
+`lib.nvim.bindings.usercmd.composer`, so every action and flag below also has
+`<Tab>` completion.
 
 | Invocation | Action |
 | --- | --- |
@@ -98,8 +100,9 @@ style, without the tag, to convert in place.
 Only the in-place write needs `'modifiable'`, and that is the only place it is
 checked.
 
-**Bare `:JSON`/`:YAML`/`:XML`/`:Data`** (no action) is still whole-buffer,
-in-place pretty-printing; flags need an explicit action
+**Bare `:JSON`/`:YAML`/`:XML`/`:Data`** (no action) is in-place pretty-printing
+over the same scope as `pretty`: a range or selection, else a matching fenced
+block, else the whole buffer. Flags need an explicit action
 (`:JSON pretty --split`).
 
 **The result split** is a `nofile` scratch buffer, wiped when hidden, named
