@@ -58,7 +58,10 @@ explicit `:N,M` range acts only on those lines.
     to yaml                        :JSON only: convert the scope to YAML
     to json                        :YAML only: convert the scope to JSON;
                                    refused in place for flow values and tags
-    filter [--sep=X]                interactively filter path/value entries (needs pickers.nvim)
+    filter [--sep=X] [--tree]       interactively filter path/value entries (needs pickers.nvim);
+                                   --tree (JSON/YAML) writes the kept entries as a document
+    infer                          :JSON/:YAML only: derive a JSON Schema (draft-07), shown in
+                                   a scratch split (--out-reg for a register; never in place)
 
                                                         *data-preview* *:JSON-filter---preview*
 `filter` takes two more flags of its own:
@@ -112,8 +115,9 @@ pretty-printing -- flags need an explicit action, e.g. `:JSON pretty --split`.
 :Data offers pretty/lines/keys/sort/filter with the format auto-detected
 (fenced block under the cursor, the register's own first non-blank line
 under `--reg`, else the buffer's 'filetype') instead of named by the
-command -- no compact/ndjson/to, since those already require knowing the
-format. A clear error, not a guess, when no signal maps to json/yaml/xml.
+command -- no compact/ndjson/to/infer, since those already require knowing the
+format. When no signal maps to json/yaml/xml, it asks which format it is
+instead of guessing.
 
 `lines`/`keys` render exactly one line per leaf, so control characters in a
 value are escaped: a newline as \n, a tab as \t, anything else in C0 as \xNN.
