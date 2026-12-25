@@ -309,6 +309,86 @@ describe("a JSON key that comes twice", function()
     assert.matches('line 4: duplicate key "a"', msgs)
   end)
 
+  it("a number too big for a double leaves nothing behind, nor does any other value", function()
+    -- { every value of the key, as written }, the last of them as it is expected
+    local BIG, HUGE = "99999999999999999999", "-1e400"
+    for _, case in ipairs({
+      { BIG, "2" },
+      { "2", BIG },
+      { BIG, "1.50" },
+      { "1.50", BIG },
+      { BIG, "1.5" },
+      { BIG, "-0" },
+      { BIG, HUGE },
+      { HUGE, BIG },
+      { BIG, "88888888888888888888" },
+      { BIG, BIG },
+      { BIG, '"s"' },
+      { '"s"', BIG },
+      { BIG, "null" },
+      { "null", BIG },
+      { BIG, "true" },
+      { "false", BIG },
+      { BIG, "{}" },
+      { "{}", BIG },
+      { BIG, "[]" },
+      { "[]", BIG },
+      { BIG, '{"x":2}' },
+      { '{"x":2}', BIG },
+      { BIG, "[2]" },
+      { "[2]", BIG },
+      { "[" .. BIG .. "]", "[2]" },
+      { "[2]", "[" .. BIG .. "]" },
+      { "[" .. BIG .. "]", "null" },
+      { "[" .. BIG .. "]", '{"1":2}' },
+      { "[1," .. BIG .. ",3.0]", "[4]" },
+      { "[4]", "[1," .. BIG .. ",3.0]" },
+      { "[" .. BIG .. "," .. BIG .. "]", "[2," .. BIG .. ",5]" },
+      { '{"x":' .. BIG .. "}", '{"y":2}' },
+      { '{"x":{"y":[0,' .. BIG .. "]}}", '{"x":{"y":[0,2]}}' },
+      { '{"x":{"y":[0,2]}}', '{"x":{"y":[0,' .. BIG .. "]}}" },
+      { BIG, "2", "1.0" },
+      { "1.0", BIG, "2" },
+      { BIG, "2", BIG },
+      { "2", BIG, "[3.0]" },
+      { "[" .. BIG .. "]", '"s"', "[2]" },
+    }) do
+      local members = {}
+      for i, v in ipairs(case) do
+        members[i] = '"a":' .. v
+      end
+      for _, shape in ipairs({ "{%s}", '[{"b":[%s]}]' }) do
+        local inner = shape == "{%s}" and "%s" or "{%s}"
+        local source = shape:format(inner:format(table.concat(members, ",")))
+        local last = shape:format(inner:format(members[#members]))
+        local value, only = decoded(source), decoded(last)
+        assert.same(only, value, source)
+        assert.same({ last }, json_fmt.render(value, "compact"), source)
+        assert.same(json_fmt.render(only, "lines"), json_fmt.render(value, "lines"), source)
+      end
+    end
+  end)
+
+  it("a number JSON does not allow does not take over the spelling before it", function()
+    for source, want in pairs({
+      ['{"a":99999999999999999999,"a":007}'] = '{"a":7}',
+      ['{"a":1.10,"a":01.1}'] = '{"a":1.1}',
+      ['{"a":[1e400],"a":[0x1F]}'] = '{"a":[31]}',
+    }) do
+      assert.same({ want }, json_fmt.render(decoded(source), "compact"), source)
+    end
+  end)
+
+  it("a copy and infer show the last value, not the big one before it", function()
+    local source = { '{"a":99999999999999999999,"a":2.5,"b":[1e400],"b":["x"]}' }
+    local got = run("JSON compact --split", source)
+    assert.same({ '{"a":2.5,"b":["x"]}' }, got)
+    got = run("JSON infer", source)
+    local schema = decoded(table.concat(got, "\n"))
+    assert.equals("number", schema.properties.a.type)
+    assert.equals("string", schema.properties.b.items.type)
+  end)
+
   it("the last value counts, with its own spelling", function()
     for source, want in pairs({
       ['{"a":1.10,"a":1.1}'] = '{"a":1.1}',
@@ -442,20 +522,30 @@ describe("data.format.json: random documents", function()
   local SPACES = { "", " ", "\n", "\r\n", "\t  " }
   local LEAVES = { '"1.10"', '"[1.0,{\\"a\\":2.0"', '"\\\\"', '""', "null", "true", "{}", "[]" }
 
+  ---@param depth integer
+  ---@param twice? boolean # keys may come twice; `compact` has the last one only
   ---@return string source
   ---@return string compact
-  local function document(depth)
+  local function document(depth, twice)
     local kind = depth == 0 and 3 or random(4)
     if kind > 2 then
       local leaf = random(3) == 1 and pick(LEAVES) or a_number()
       return leaf, leaf
     end
-    local source, compact = {}, {}
+    local source, compact, place = {}, {}, {}
     for i = 1, random(5) do
-      local s, c = document(depth - 1)
-      local key = kind == 1 and ('"k%d"'):format(i) or nil
+      local s, c = document(depth - 1, twice)
+      local name = twice and random(3) or i
+      local key = kind == 1 and ('"k%d"'):format(name) or nil
       source[i] = pick(SPACES) .. (key and (key .. pick(SPACES) .. ":") or "") .. pick(SPACES) .. s
-      compact[i] = (key and (key .. ":") or "") .. c
+      if key then
+        place[name] = key .. ":" .. c
+      else
+        compact[i] = c
+      end
+    end
+    for name = 1, 5 do
+      compact[#compact + 1] = place[name]
     end
     local open, close = unpack(kind == 1 and { "{", "}" } or { "[", "]" })
     return open .. table.concat(source, ",") .. pick(SPACES) .. close,
@@ -473,5 +563,24 @@ describe("data.format.json: random documents", function()
         assert.same({ compact }, json_fmt.render(value, "compact"), where)
       end
     end
+  end)
+
+  it("of a key that comes twice only the last one is left", function()
+    print(("json_spelling_spec: DATA_SPEC_SEED=%d"):format(seed))
+    local found = 0
+    for i = 1, 600 do
+      local source, compact = document(4, true)
+      local where = ("document %d of DATA_SPEC_SEED=%d: %s"):format(i, seed, source)
+      if source:find("^[{%[]") then
+        local value, err, notes = json_fmt.decode(source)
+        assert(not err, where)
+        found = found + (notes.problem and 1 or 0)
+        local only = decoded(compact)
+        assert.same(only, value, where)
+        assert.same({ compact }, json_fmt.render(value, "compact"), where)
+        assert.same(json_fmt.render(only, "lines"), json_fmt.render(value, "lines"), where)
+      end
+    end
+    assert.is_true(found > 50, "documents with such a key: " .. found)
   end)
 end)

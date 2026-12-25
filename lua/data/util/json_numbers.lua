@@ -100,11 +100,14 @@ local function is_written_as(value, token)
 end
 
 ---@internal
---- Keep `token` as the source text of the number `tbl[key]`.
----@param tbl table|nil # nil: the decoder dropped this container
+--- Keep `token` as the source text of the number `tbl[key]`. Every token of the
+--- text comes through here, in order: where a key comes twice, the last one
+--- replaces what the earlier ones left.
+---@param tbl table|false # false: the decoder dropped this container
 ---@param key any
 ---@param token string
-local function remember(tbl, key, token)
+---@param big_ones { tbl: table, key: any, raw: table }[] # numbers to put in after the walk
+local function remember(tbl, key, token, big_ones)
   local value = tbl and tbl[key]
   if type(value) ~= "number" then
     return
@@ -113,25 +116,25 @@ local function remember(tbl, key, token)
   local meta = getmetatable(tbl)
   local raws = meta and meta.__yaml_raw
   if raws and raws[key] then
-    raws[key] = nil -- a key that comes twice: the last one counts
+    raws[key] = nil
   end
   if is_plain_integer(token) then
     return
   end
   local big = too_big(token)
-  if big then
-    -- The decoder clamps an integer beyond 2^63 to another number.
-    value = tonumber(token)
-    tbl[key] = value
-  end
-  if not big and is_written_as(value, token) then
+  if not big and (not is_number(token) or is_written_as(value, token)) then
     return
   end
   if not raws then
     raws = {}
     setmetatable(tbl, { __yaml_raw = raws })
   end
-  raws[key] = { value = value, text = token, plain = not big }
+  -- The decoder clamps an integer beyond 2^63 to another number.
+  local raw = { value = big and tonumber(token) or value, text = token, plain = not big }
+  raws[key] = raw
+  if big then
+    big_ones[#big_ones + 1] = { tbl = tbl, key = key, raw = raw }
+  end
 end
 
 ---@internal
@@ -185,11 +188,12 @@ local function scan(text, holder)
   -- Per open object the keys so far, with their positions.
   local seen = {}
   local problem
+  local big_ones = {}
 
   while true do
     local at = text:find("[^%s,:]", pos)
     if not at then
-      return problem
+      break
     end
     local c = text:byte(at)
     if want_key and c == 34 then
@@ -237,14 +241,12 @@ local function scan(text, holder)
         local token = text:match("^[%w%+%-%.]+", at)
         if not token then
           -- A NUL character: the decoder read no further.
-          return problem or { kind = "nul", path = "", line = line_of(text, at) }
+          problem = problem or { kind = "nul", path = "", line = line_of(text, at) }
+          break
         end
         pos = at + #token
-        local valid = is_number(token)
-        if valid or too_big(token) then
-          remember(tables[depth], keys[depth], token)
-        end
-        if not (valid or problem or WORDS[token]) then
+        remember(tables[depth], keys[depth], token, big_ones)
+        if not (problem or WORDS[token] or is_number(token)) then
           problem = {
             kind = "number",
             path = table.concat(keys, ".", 2, depth),
@@ -256,6 +258,14 @@ local function scan(text, holder)
       end
     end
   end
+
+  -- Only now: a later key of the same name may have taken the place of the number.
+  for _, big in ipairs(big_ones) do
+    if getmetatable(big.tbl).__yaml_raw[big.key] == big.raw then
+      big.tbl[big.key] = big.raw.value
+    end
+  end
+  return problem
 end
 
 --- What `decode` found out about a text besides its value.
