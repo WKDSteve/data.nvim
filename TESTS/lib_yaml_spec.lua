@@ -161,3 +161,76 @@ describe("the real decoder of a lib.nvim that notes comments and spellings", fun
     assert.same({ "v:", "  - 1.10", "w: ~" }, yaml_fmt.render(pruned, "pretty"))
   end)
 end)
+
+describe("a pruned list keeps every spelling of the source", function()
+  local probe = require("lib.lua.yaml").simple_parse("a: 1.10")
+  if not (getmetatable(probe) or {}).__yaml_raw then
+    it("n/a with this lib.nvim", function()
+      print("n/a  lib.nvim does not note YAML spellings")
+    end)
+    return
+  end
+
+  local BOM = string.char(239, 187, 191)
+  -- The two `drop` items go: one before the kept ones and one after, so every kept item moves.
+  local source = {
+    "---",
+    "items:",
+    "  - drop",
+    "  - !ref two",
+    "  - 'three'",
+    '  - "four"',
+    "  - [5, 6]",
+    "  - {k: v}",
+    "  - 1.10",
+    "  - drop",
+    "single: 'a'",
+    "version: 1.10",
+  }
+  local want = vim.tbl_filter(function(line)
+    return line ~= "  - drop"
+  end, source)
+
+  it("tag, quotes, flow values, 1.10, --- and the BOM survive prune", function()
+    local value = assert(yaml_fmt.decode(BOM .. table.concat(source, "\n")))
+    local items = assert(require("lib.lua.tables").path_flatten(value))
+    local keep = {}
+    for i, item in ipairs(items) do
+      keep[i] = item.value ~= "drop" or nil
+    end
+    local pruned = require("data.filter.tree").prune(value, keep)
+
+    local expected = vim.deepcopy(want)
+    expected[1] = BOM .. expected[1]
+    assert.same(expected, yaml_fmt.render(pruned, "pretty"))
+  end)
+
+  -- Without the BOM: the commands strip it before they decode (see `malformed_spec`).
+  it(":YAML filter --tree writes them back as the source had them", function()
+    local bufnr = fresh(source)
+    local orig_select, orig_input = vim.ui.select, vim.ui.input
+    local rounds = 0
+    -- one "line excludes drop" clause, then dismiss the next round to commit
+    vim.ui.select = function(choices, _, cb)
+      rounds = rounds + 1
+      for _, c in ipairs(choices) do
+        if rounds == 1 and c.kind == "add" and c.field == "line" and c.negate then
+          return cb(c)
+        end
+      end
+      cb(nil)
+    end
+    vim.ui.input = function(_, cb)
+      cb("drop")
+    end
+
+    local ok, msgs = pcall(notified, function()
+      vim.cmd("YAML filter --tree")
+    end)
+    vim.ui.select, vim.ui.input = orig_select, orig_input
+
+    assert(ok, msgs)
+    assert.equals("", msgs)
+    assert.same(want, text(bufnr))
+  end)
+end)
