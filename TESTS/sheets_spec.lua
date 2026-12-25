@@ -14,6 +14,12 @@ describe("test sheets", function()
     local s, err = sheet.load(path)
     it(s and sheet.spec_name(s) or path, function()
       assert(s, err)
+      -- not even opened here: testing.nvim saves the real clipboard and lists the open windows (PowerShell) before it
+      -- asks whether a live sheet may run, and puts the clipboard back afterwards
+      if s.live then
+        print("n/a  a live sheet: runs only with `testing sheets run --live`")
+        return
+      end
       sheet.check(s, { root = root })
     end)
   end
