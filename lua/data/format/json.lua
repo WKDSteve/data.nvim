@@ -47,6 +47,7 @@ end
 ---@param text string
 ---@return any decoded
 ---@return string|nil err
+---@return Data.JsonNotes|nil notes
 function M.decode(text)
   return json_numbers.decode(text, json.decode)
 end
@@ -75,7 +76,7 @@ function M.render(value, mode, opts)
     end
     local str, err = json_numbers.encode(value, function(v)
       return json_encode.pretty(v, { indent = indent })
-    end)
+    end, opts.spelled)
     if not str then
       return nil, err
     end
@@ -83,7 +84,7 @@ function M.render(value, mode, opts)
   end
 
   if mode == "compact" then
-    local str, err = json_numbers.encode(value, json_encode.encode)
+    local str, err = json_numbers.encode(value, json_encode.encode, opts.spelled)
     if not str then
       return nil, err
     end
@@ -105,7 +106,7 @@ function M.render(value, mode, opts)
     local spelled = (mode == "lines") and spelling.leaves(value) or {}
     for i, item in ipairs(items) do
       out[i] = (mode == "keys") and item.path
-        or (item.path .. ": " .. display(item.value, spelled[i]))
+        or (item.path .. ": " .. display(item.value, spelled[i] or opts.spelled))
     end
     return out, nil
   end

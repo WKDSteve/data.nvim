@@ -3,7 +3,8 @@
 --- (`1234567890123456789`, `0x1A`, `1.10`), so a decoder that keeps it puts
 --- `{ value, text }` per key into the `__yaml_raw` field of the table's
 --- metatable. `lib.lua.yaml` does that itself, and its encoder writes the text
---- back.
+--- back. `data.util.json_numbers` does it for JSON, and marks the texts whose
+--- value the encoder can write in its own way with `plain`.
 
 local M = {}
 
@@ -25,13 +26,14 @@ end
 --- longer the one that was read.
 ---@param tbl table
 ---@param key any
----@return string|nil
+---@return string|nil text
+---@return boolean|nil plain # see the module's doc comment
 function M.of(tbl, key)
   local meta = getmetatable(tbl)
   local raws = type(meta) == "table" and meta.__yaml_raw
   local raw = raws and raws[key]
   if raw and type(raw.value) == "number" and raw.value == tbl[key] and raw.text ~= "" then
-    return raw.text
+    return raw.text, raw.plain
   end
   return nil
 end
@@ -40,13 +42,15 @@ end
 --- `lib.lua.tables.path_flatten` visits them (see `data.filter.tree`, which
 --- relies on the same order).
 ---@param value any
----@return table<integer, string>
+---@return table<integer, string> texts
+---@return table<integer, true> plain # the leaves whose text only differs in spelling from what the encoder writes
 function M.leaves(value)
-  local out, n = {}, 0
-  local function walk(v, text)
+  local out, plain, n = {}, {}, 0
+  local function walk(v, text, is_plain)
     if type(v) ~= "table" or next(v) == nil then
       n = n + 1
       out[n] = text
+      plain[n] = is_plain or nil
       return
     end
     local keys = {}
@@ -67,7 +71,7 @@ function M.leaves(value)
     end
   end
   walk(value, nil)
-  return out
+  return out, plain
 end
 
 return M

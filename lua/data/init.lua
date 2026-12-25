@@ -239,9 +239,10 @@ local function run_ndjson(formatter, fmt, src, opts)
       line = strip_bom(line)
     end
     if line:find("%S") then
-      local value, derr = safe_call(decode, line)
+      local value, derr, notes = safe_call(decode, line)
       local rendered, rerr
       if not derr then
+        opts.spelled = notes and notes.spelled
         rendered, rerr = safe_call(render, value, "pretty", opts)
       end
       if rendered and not rerr then
@@ -350,8 +351,8 @@ local function prepare(fmt, cmd, opts, flags, o)
 
   local value
   if o.decode ~= false then
-    local derr
-    value, derr = safe_call(formatter.decode, strip_bom(table.concat(source.lines, "\n")))
+    local derr, notes
+    value, derr, notes = safe_call(formatter.decode, strip_bom(table.concat(source.lines, "\n")))
     if derr then
       notify.error(("%s decode failed: %s"):format(fmt:upper(), derr))
       return nil
@@ -362,6 +363,7 @@ local function prepare(fmt, cmd, opts, flags, o)
       notify.error("YAML decode failed: no data (only blank lines, comments or empty values)")
       return nil
     end
+    opts.spelled = notes and notes.spelled
   end
 
   return {
@@ -489,6 +491,10 @@ function M.convert(src_fmt, dst_fmt, cmd, opts, flags)
 
   if dst_fmt == "json" and not opaque_may_go(p, "YAML -> JSON: ") then
     return
+  end
+
+  if src_fmt == "json" and dst_fmt == "yaml" then
+    p.opts.spelled = require("data.util.json_numbers").for_yaml(p.value, p.opts.spelled)
   end
 
   local out, rerr = safe_call(dst_formatter.render, p.value, "pretty", p.opts)

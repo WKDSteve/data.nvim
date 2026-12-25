@@ -122,14 +122,21 @@ escaped, so a Windows path stays readable as `C:\Users\me`; `lines` is a
 human-readable summary, not JSON to be parsed back.
 
 **Numbers in `lines`/`filter`** are written as numbers, with no remark behind
-them, so a line never turns a number into a string. YAML keeps the source
-spelling (`1234567890123456789`, `1.10`, `0x1A`). JSON spells them as `compact`
-does.
+them, so a line never turns a number into a string. They have the spelling of the
+source (`1234567890123456789`, `1.10`, `1e3`, in YAML also `0x1A`).
+
+**The spelling of a number** is kept wherever the document is written: `1.10`,
+`1.0`, `1e3`, `-0`, `0.12345678901234567890` and `1e-400` come back as they were.
+Two conversions differ: `to yaml` writes an exponent out where it can (`1e3`
+becomes `1000`, `1e-7` stays), because many YAML readers take `1e3` for a string,
+and `to json` writes `0x1F` as
+`31`, `+5` as `5` and `.5` as `0.5`. A `:JSON filter` clause compares the value:
+`1000` finds `1e3`, and `1.1` finds `1.10`.
 
 **Numbers beyond 2^53** (64-bit IDs) do not fit a double. Their source digits are
 kept, in every action and in `to yaml`/`to json`. A JSON document that is nothing
-but such a number is refused, and so is `to json` for a YAML spelling JSON has no
-form for (`0x...`).
+but such a number is refused, and so is `to json` for a YAML spelling of such a
+number that JSON has no form for (`0x...`).
 
 **`sort` vs `pretty`:** identical output today, for all three formats. Neither
 JSON's nor YAML's decoder preserves the source's original key order, and both

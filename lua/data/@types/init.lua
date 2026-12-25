@@ -75,11 +75,12 @@
 ---@field sep? string     # `lines`/`keys` only.
 ---@field drop_comments? boolean # YAML only: write a commented document without its comments.
 ---@field tree? boolean   # `filter` only: keep the document's structure (`--tree`).
+---@field spelled? string # Internal: how the source wrote a document that is a single number.
 
 ---@class Data.Formatter
 ---@field has_comments? fun(value: any): boolean # formats that note source comments (YAML)
 ---@field find_opaque? fun(text: string): { line: integer, kind: string }|nil # values read as text only (YAML)
----@field decode fun(text: string): (any, string|nil)
+---@field decode fun(text: string): (any, string|nil, Data.JsonNotes|nil) # the notes: JSON only
 ---@field render fun(value: any, mode: Data.RenderMode, opts?: Data.RenderOpts): (string[]|nil, string|nil)
 
 --- The source/target flags every `:JSON`/`:YAML`/`:XML`/`:Data` route

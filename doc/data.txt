@@ -131,6 +131,11 @@ value are escaped: a newline as \n, a tab as \t, anything else in C0 as \xNN.
 Backslashes are deliberately NOT escaped, so a Windows path stays readable --
 `lines` is a human-readable summary, not JSON to parse back.
 
+Numbers keep the spelling of the source (`1.10`, `1.0`, `1e3`, `-0`), and so
+do those a double cannot hold. `to yaml` writes an exponent out (`1e3` becomes
+`1000`), `to json` turns `0x1F` into `31`. A `:JSON filter` clause compares the
+value: `1000` finds `1e3`.
+
 `sort` and `pretty` are currently identical output for all three formats:
 neither JSON's nor YAML's decoder preserves the source's original key order
 and both encoders sort keys by default; XML's encoder always sorts
