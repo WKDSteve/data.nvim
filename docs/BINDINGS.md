@@ -55,11 +55,13 @@ Full action semantics: [commands.md](commands.md).
 
 `:Data [action] [args] [flags]` — same range-awareness as above, same
 `pretty`/`lines`/`keys`/`sort`/`filter` rows from the table above (no
-`compact`/`ndjson`/`to`: those are already format-specific by nature). The
+`compact`/`ndjson`/`to`/`infer`: those are already format-specific by nature),
+with one exception: `:Data filter` has no `--tree` flag. The
 format comes from the enclosing fenced block's language tag, the register's
 own first non-blank line under `--reg`, or the buffer's `'filetype'` otherwise
-— see [commands.md](commands.md#data--format-auto-detected). Neither found: a
-clear error, not a guess.
+— see [commands.md](commands.md#data--format-auto-detected). When none of
+these names a format, it asks which one it is instead of guessing; an input that
+cannot be read at all is an error.
 
 ## Keymaps
 

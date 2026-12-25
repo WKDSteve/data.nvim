@@ -136,8 +136,9 @@ leaves the line as it is. The same goes for a number JSON does not allow
 (fenced block under the cursor, the register's own first non-blank line
 under `--reg`, else the buffer's 'filetype') instead of named by the
 command -- no compact/ndjson/to/infer, since those already require knowing the
-format. When no signal maps to json/yaml/xml, it asks which format it is
-instead of guessing.
+format. `:Data filter` has no `--tree` flag (use `:JSON`/`:YAML filter`).
+When no signal maps to json/yaml/xml, it asks which format it is instead of
+guessing.
 
 `lines`/`keys` render exactly one line per leaf, so control characters in a
 value are escaped: a newline as \n, a tab as \t, anything else in C0 as \xNN.
