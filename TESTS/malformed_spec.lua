@@ -85,10 +85,13 @@ describe("data.format.json.decode -- malformed input reports rather than throws"
     assert.equals(1, value.a)
   end)
 
-  it("keeps the LAST of two duplicate keys, silently -- Lua has no other option", function()
-    local value = json_fmt.decode('{"a":1,"a":2}')
-    assert.equals(2, value.a)
-  end)
+  it(
+    "keeps the LAST of two duplicate keys -- the commands refuse to write that back (json_spelling_spec)",
+    function()
+      local value = json_fmt.decode('{"a":1,"a":2}')
+      assert.equals(2, value.a)
+    end
+  )
 end)
 
 describe("data.format.json -- the truthy null trap", function()

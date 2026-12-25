@@ -5,8 +5,12 @@
 --- 2^53). So the source text of every number the encoder would write otherwise is
 --- kept beside the value (see `data.util.spelling`) and put back in when the
 --- document is written. The value itself stays the one the decoder read.
+---
+--- The walk through the text also finds what the decoder reads without a word
+--- although it cannot be written back (`Data.JsonProblem`).
 
 local json_encode = require("lib.lua.json.encode")
+local oneline = require("data.util.oneline")
 local spelling = require("data.util.spelling")
 
 local M = {}
@@ -146,21 +150,41 @@ local function after_string(text, at)
 end
 
 ---@internal
+---@param text string
+---@param at integer
+---@return integer
+local function line_of(text, at)
+  local _, breaks = text:sub(1, at - 1):gsub("\n", "\n")
+  return breaks + 1
+end
+
+--- Something in a JSON text that writing the decoded value back would lose.
+---@class Data.JsonProblem
+---@field kind "key"
+---@field path string # where it is, as `lines` spells paths
+---@field line integer # line of the text, from 1
+---@field first integer # line of the first key of that name
+
+---@internal
 --- Go through `text` (which the decoder accepted) and `holder[1]`, the value it
 --- gave, side by side, and keep the spelling of the numbers.
 ---@param text string
 ---@param holder table
+---@return Data.JsonProblem|nil problem # the first one
 local function scan(text, holder)
   -- The containers around `pos`: the decoded table, the key or index reached
   -- in it, whether it is an object.
   local tables, keys, objects = { holder }, { 0 }, { false }
   local depth, pos = 1, 1
   local want_key = false
+  -- Per open object the keys so far, with their positions.
+  local seen = {}
+  local problem
 
   while true do
     local at = text:find("[^%s,:]", pos)
     if not at then
-      return
+      return problem
     end
     local c = text:byte(at)
     if want_key and c == 34 then
@@ -171,6 +195,18 @@ local function scan(text, holder)
       end
       keys[depth] = key
       want_key = false
+      if not problem then
+        local names = seen[depth]
+        if names[key] then
+          problem = {
+            kind = "key",
+            path = table.concat(keys, ".", 2, depth),
+            line = line_of(text, at),
+            first = line_of(text, names[key]),
+          }
+        end
+        names[key] = at
+      end
     elseif c == 125 or c == 93 then -- } ]
       depth = depth - 1
       pos = at + 1
@@ -189,12 +225,13 @@ local function scan(text, holder)
         tables[depth] = type(inner) == "table" and inner or false
         keys[depth] = 0
         objects[depth] = c == 123
+        seen[depth] = c == 123 and {} or nil
         pos = at + 1
         want_key = objects[depth]
       else
         local token = text:match("^[%w%+%-%.]+", at)
         if not token then
-          return -- a NUL character: the decoder read no further
+          return problem -- a NUL character: the decoder read no further
         end
         pos = at + #token
         if is_number(token) or too_big(token) then
@@ -209,6 +246,7 @@ end
 --- What `decode` found out about a text besides its value.
 ---@class Data.JsonNotes
 ---@field spelled? string # the text is a single number, which the encoder would write otherwise
+---@field problem? Data.JsonProblem
 
 --- `decode(text)`, with the source spelling of the numbers kept.
 ---@param text string
@@ -222,12 +260,24 @@ function M.decode(text, decode)
     return nil, err
   end
   local holder = { value }
-  scan(text, holder)
+  local problem = scan(text, holder)
   local spelled = type(value) == "number" and spelling.of(holder, 1) or nil
   if spelled and too_big(spelled) then
     return nil, "a single number beyond 2^53 cannot be kept exactly"
   end
-  return value, nil, { spelled = spelled }
+  return value, nil, { spelled = spelled, problem = problem }
+end
+
+--- `problem` in words.
+---@param problem Data.JsonProblem
+---@param offset integer # lines in front of the decoded text
+---@return string
+function M.describe(problem, offset)
+  return ('line %d: duplicate key "%s" (first on line %d); only its last value is read'):format(
+    problem.line + offset,
+    oneline.escape(problem.path),
+    problem.first + offset
+  )
 end
 
 ---@internal
