@@ -1,10 +1,14 @@
 -- `--reg` and `--out-reg` against the REAL clipboard of the machine (task data.nvim/abnahme-runde-data-nvim-im-echten-
--- editor, the points of "--reg und --out-reg mit dem echten Systemclipboard"). data.source-target checks the flags
--- against an in-memory provider; here another program copies JSON with Windows line ends (`copy`), `:JSON pretty --reg`
--- shows it formatted in a split without a stray CR, and what `:JSON compact --out-reg` writes is read back as another
--- program would paste it (`clipboard`).
--- It writes the clipboard of this machine (`clipboard = "real"`): testing.nvim keeps what it held and puts it back.
--- No `feature` (`data.source-target` has its sheet): on CI and without a clipboard tool it is a reported skip.
+-- editor, the points of "--reg und --out-reg mit dem echten Systemclipboard"). data.clipboard-memory checks the same
+-- against an in-memory provider in every suite run; here another program copies JSON with Windows line ends (`copy`),
+-- `:JSON pretty --reg` shows it formatted in a split without a stray CR, and what `:JSON compact --out-reg` writes is
+-- read back as another program would paste it (`clipboard`).
+-- It writes the clipboard of this machine, so it runs only on purpose, with `testing sheets run --live`; the suite does
+-- not open it (TESTS/sheets_spec.lua). `clipboard = "real"`: testing.nvim keeps what the clipboard held and puts it
+-- back when the run ends, after a failed step too. The last step waits until what `--out-reg` wrote is there: Neovim
+-- copies through a detached program, which must not land after the old content was put back.
+-- No network: `hosts` has to name one. `programs` are the clipboard tools Neovim may pick.
+-- No `feature` (`data.source-target` has its sheet): without a clipboard tool it is a reported skip.
 -- DRAFT (2026-12-25): never run yet.
 return {
   id = "data.clipboard-real",
@@ -12,6 +16,11 @@ return {
   task = "data.nvim/abnahme-runde-data-nvim-im-echten-editor",
   engine = "rpc",
   clipboard = "real",
+  live = {
+    hosts = { "localhost" },
+    programs = { "win32yank", "wl-copy", "wl-paste", "xclip" },
+    cost = "nothing: no key, no network; the clipboard of this machine is written and put back afterwards",
+  },
   sizes = { { rows = 40, cols = 100 } },
   requires = {
     { lua = [[vim.fn.has("clipboard") == 1]], reason = "Neovim finds no clipboard tool here" },
@@ -51,27 +60,14 @@ return {
       note = "it says so",
     },
     {
-      clipboard = "text",
-      match = '^{"a":2,"b":1}\n?$',
-      timeout = 15000,
-      note = "another program pastes the compact line",
-    },
-    {
       expect = [[_G.text() == '{\n  "b": 1,\n  "a": 2\n}']],
       note = "the source buffer is unchanged",
     },
-
     {
-      measure = [[(function()
-        local t = vim.uv.hrtime()
-        vim.cmd("JSON compact --out-reg")
-        return (vim.uv.hrtime() - t) / 1e6
-      end)()]],
-      name = "--out-reg (write and read back)",
-      unit = "ms",
-      runs = 3,
-      max = 3000,
-      note = "the clipboard tool starts twice per call: a hang shows here, the feel of it is a person's call",
+      clipboard = "text",
+      match = '^{"a":2,"b":1}\n?$',
+      timeout = 15000,
+      note = "another program pastes the compact line (last on purpose: the copy has landed)",
     },
   },
   manual = {

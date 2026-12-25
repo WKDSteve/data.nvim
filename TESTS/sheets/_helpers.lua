@@ -1,7 +1,7 @@
 -- TESTS/sheets/_helpers.lua -- what the data.nvim test sheets need in their child editor. Not a sheet (`testing.sheet`
 -- only reads *.sheet.lua); a sheet's first step runs it with `dofile`, the child's cwd is the project root. The directory
--- is in the spec's @cache-inputs, so a change here re-runs the sheets. Everything lives in buffers and named registers:
--- no file is written and the clipboard is not touched.
+-- is in the spec's @cache-inputs, so a change here re-runs the sheets. Everything lives in buffers and registers: no
+-- file is written, and the clipboard of the machine is written by data.clipboard-real only (`--live`, never the suite).
 
 vim.opt.shortmess:append("I")
 vim.o.swapfile = false
