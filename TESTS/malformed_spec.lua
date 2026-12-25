@@ -358,9 +358,9 @@ describe("data.format.xml -- malformed and degenerate input", function()
   end)
 end)
 
-describe("a leading UTF-8 BOM: the decoders keep it, the commands strip it", function()
-  -- A BOM comes with text copied out of a ticket tool, like CRLF does. The decoders do not skip it
-  -- (the first three cases pin that), so `data.init` and `data.detect` strip it before they look.
+describe("a leading UTF-8 BOM: the commands strip it", function()
+  -- A BOM comes with text copied out of a ticket tool, like CRLF does. The JSON and XML
+  -- decoders do not skip it (the first two cases pin that), so `data.init` and `data.detect` strip it before they look.
 
   it("json: reports a failure pointing at character 1", function()
     local value, err = json_fmt.decode(BOM .. '{"a":1}')
@@ -374,11 +374,11 @@ describe("a leading UTF-8 BOM: the decoders keep it, the commands strip it", fun
     assert.matches("position 1", err)
   end)
 
-  it("yaml: the decoder glues the BOM onto the first key", function()
+  it("yaml: the value is read, whether lib.nvim takes the mark off the first key or not", function()
     local value, err = yaml_fmt.decode(BOM .. "a: 1")
     assert.is_nil(err)
-    assert.is_nil(value.a)
-    assert.equals(1, value[BOM .. "a"])
+    -- an older lib.nvim leaves the mark on the key
+    assert.equals(1, value.a or value[BOM .. "a"])
   end)
 
   local function fresh(lines)
