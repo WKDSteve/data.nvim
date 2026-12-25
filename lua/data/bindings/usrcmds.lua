@@ -1,9 +1,9 @@
 ---@module 'data.bindings.usrcmds'
 --- `:JSON`/`:YAML`/`:XML` -- one compound command per format, each
---- `<action> [args] [flags]` (range-aware: no range = whole buffer or an
---- enclosing fenced block, see `data.scope.resolve`; a range or visual
---- selection = only those lines), built via lib.nvim's composer
---- (`:Verb sub …` + `<Tab>` completion + Markdown docgen).
+--- `<action> [args] [flags]` (range-aware: a range or visual selection = only
+--- those lines, else the enclosing fenced block, else the whole buffer, see
+--- `data.scope.resolve`), built via lib.nvim's composer (`:Verb sub …` +
+--- `<Tab>` completion + Markdown docgen).
 ---
 --- Every format verb shares one route factory (`make_routes`) since their
 --- core actions are identical apart from `compact` -- JSON and XML support
@@ -272,7 +272,7 @@ local function make_verb(fmt, cmd_name, include_compact, include_ndjson, to_form
   local data = require("data")
 
   composer.verb(cmd_name, {
-    desc = ("%s format/filter (range-aware; no range = whole buffer)"):format(cmd_name),
+    desc = ("%s format/filter (range, else fenced block, else buffer)"):format(cmd_name),
     default = function(ctx)
       data.run(fmt, "pretty", ctx.raw, {})
     end,
@@ -350,7 +350,7 @@ function M.setup()
   make_verb("xml", "XML", true, false, nil)
 
   composer.verb("Data", {
-    desc = "Format/filter with json/yaml/xml auto-detected from a fenced block or filetype (range-aware; no range = whole buffer)",
+    desc = "Format/filter with json/yaml/xml auto-detected from a fenced block or filetype (range, else fenced block, else buffer)",
     default = function(ctx)
       require("data").run_auto("pretty", ctx.raw, {})
     end,
