@@ -109,8 +109,14 @@ a line stays.
 A read-only buffer is still a valid source for `--split`/`--out-reg`; only
 the in-place write needs 'modifiable'.
 
-Bare `:JSON`/`:YAML`/`:XML`/`:Data` (no action) stays whole-buffer, in-place
-pretty-printing -- flags need an explicit action, e.g. `:JSON pretty --split`.
+Bare `:JSON`/`:YAML`/`:XML`/`:Data` (no action) is in-place pretty-printing
+over the same |data-scope| as `pretty`: a range or selection, else a matching
+fenced block, else the whole buffer. Flags need an explicit action, e.g.
+`:JSON pretty --split`.
+
+YAML comments cannot be written back: `pretty`, `sort` and `filter --tree`
+refuse to replace a commented input (with `--split`/`--out-reg` they write a
+copy without the comments and say so); `to json` converts and says so.
 
 :Data offers pretty/lines/keys/sort/filter with the format auto-detected
 (fenced block under the cursor, the register's own first non-blank line
