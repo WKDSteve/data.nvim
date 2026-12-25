@@ -64,6 +64,13 @@ the whole buffer (see |data-scope|).
     infer                          :JSON/:YAML only: derive a JSON Schema (draft-07), shown in
                                    a scratch split (--out-reg for a register; never in place)
 
+What `filter` does to the entries it keeps: without `--tree` the result is a list
+of texts, so quotes are gone, and in YAML `~` becomes null and an empty string
+becomes nothing. `--tree` on JSON may write a string with other escapes (`\u00e9`
+as the letter, `\/` as `/`); its value is the same. `--tree` on YAML sorts the
+keys, drops blank lines and a form feed at the end of a line, writes its own
+indentation, and leaves LF in a file that mixed CRLF and LF.
+
                                                         *data-preview* *:JSON-filter---preview*
 `filter` takes two more flags of its own:
 
