@@ -338,7 +338,8 @@ local function replaces_source(p)
 end
 
 ---@internal
---- Gate for a JSON text the decoder reads with a loss (a key that comes twice). A target that
+--- Gate for a JSON text the decoder reads with a loss (a key that comes twice, a
+--- number JSON does not allow, text behind a NUL character). A target that
 --- replaces the source is refused; any other target gets the result, and is told so.
 ---@param p Data.Prepared
 ---@param problem Data.JsonProblem

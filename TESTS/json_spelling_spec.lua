@@ -324,6 +324,93 @@ describe("a JSON key that comes twice", function()
   end)
 end)
 
+describe("a number JSON does not allow", function()
+  after_each(function()
+    vim.cmd("silent! %bwipeout!")
+  end)
+
+  -- All of these are read by `vim.json.decode`.
+  local INVALID = {
+    "007",
+    "-01",
+    "00",
+    "01.5",
+    "0x1F",
+    "-0x1F",
+    "0x1p3",
+    "0x1FFFFFFFFFFFFFFFFF",
+    "+1",
+    "1.",
+    "-.5",
+    "NaN",
+    "nan",
+    "-NaN",
+    "Infinity",
+    "-Infinity",
+    "inf",
+  }
+
+  it("is not written back; the message names line, key and number", function()
+    for _, n in ipairs(INVALID) do
+      local source = { '{"ok": 1.10,', ('"list": [1, {"k":\t%s}]}'):format(n) }
+      local want = ('line 2: %s is not a JSON number (key "list.2.k")'):format(n)
+      for _, cmd in ipairs({ "JSON pretty", "JSON lines", "JSON to yaml", "JSON filter --tree" }) do
+        local got, msgs = run(cmd, source, EVERYTHING)
+        assert.same(source, got, cmd .. " " .. n)
+        assert.is_not_nil(msgs:find(want, 1, true), msgs)
+        assert.matches("nothing written", msgs)
+      end
+    end
+    assert_refused({ "[", "007]" }, 'line 2: 007 is not a JSON number %(key "1"%)')
+  end)
+
+  it("is refused as the whole document", function()
+    assert_refused({ "", "007" }, "line 2: 007 is not a JSON number %-%-")
+  end)
+
+  it("in a range, the line is the one of the file", function()
+    local source = { "text", '{"a":1,', '"b":0x1F}' }
+    local got, msgs = run("2,3JSON", source)
+    assert.same(source, got)
+    assert.matches("line 3: 0x1F is not", msgs)
+  end)
+
+  it("can be looked at, with a warning", function()
+    local got, msgs = run("JSON lines --split", { '{"a":007,"b":NaN,"c":0x1F}' })
+    assert.same({ "a: 7", "b: nan", "c: 31" }, got)
+    assert.matches('line 1: 007 is not a JSON number %(key "a"%)', msgs)
+    assert.is_nil(msgs:find("nothing written", 1, true))
+    assert.same({ '{"a":7}' }, (run("JSON compact --split", { '{"a":007}' })))
+  end)
+
+  it("ndjson leaves the line as it is and names it", function()
+    local got, msgs = run("JSON ndjson", { "[1.0]", '{"a":007}' })
+    assert.same({ "[", "  1.0", "]", '{"a":007}' }, got)
+    assert.matches("line 2: 007 is not a JSON number", msgs)
+  end)
+
+  it("true, false, null and every JSON number pass", function()
+    local source = "[true,false,null,0,-0,0.0,10,-1.5e+3,1E-7]"
+    local got, msgs = run("JSON compact", { source })
+    assert.same({ source }, got)
+    assert.equals("", msgs)
+  end)
+
+  it("text behind a NUL character is not dropped", function()
+    assert_refused({ "[1]", "\0 [2]" }, "line 2: a NUL character")
+  end)
+
+  it("what the decoder refuses stays refused, with the scope untouched", function()
+    for _, text in ipairs({ "[1,]", '{"a":1,}', "[.5]", "[1] // c", "[1,/* c */2]", "[1_000]" }) do
+      for _, cmd in ipairs({ "JSON pretty", "JSON lines --split" }) do
+        local got, msgs = run(cmd, { text })
+        assert.same({ text }, got)
+        assert.matches("decode failed", msgs)
+      end
+    end
+  end)
+end)
+
 describe("data.format.json: random documents", function()
   -- The generator knows the compact text it expects: keys are sorted, numbers stay as written.
   local seed = tonumber(vim.env.DATA_SPEC_SEED) or (vim.uv.hrtime() % 2 ^ 31)

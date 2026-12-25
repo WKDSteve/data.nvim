@@ -18,6 +18,10 @@ local M = {}
 local LIMIT = 2 ^ 53
 
 ---@internal
+---@type table<string, true>
+local WORDS = { ["true"] = true, ["false"] = true, null = true }
+
+---@internal
 --- Whether `text` is a whole number every encoder writes in just this way.
 ---@param text string
 ---@return boolean
@@ -160,10 +164,11 @@ end
 
 --- Something in a JSON text that writing the decoded value back would lose.
 ---@class Data.JsonProblem
----@field kind "key"
----@field path string # where it is, as `lines` spells paths
+---@field kind "key"|"number"|"nul" # a key that comes twice, a number JSON does not allow, a NUL character
+---@field path string # where it is, as `lines` spells paths; "" at the top level
 ---@field line integer # line of the text, from 1
----@field first integer # line of the first key of that name
+---@field first? integer # "key": line of the first key of that name
+---@field token? string # "number": the source text
 
 ---@internal
 --- Go through `text` (which the decoder accepted) and `holder[1]`, the value it
@@ -231,11 +236,21 @@ local function scan(text, holder)
       else
         local token = text:match("^[%w%+%-%.]+", at)
         if not token then
-          return problem -- a NUL character: the decoder read no further
+          -- A NUL character: the decoder read no further.
+          return problem or { kind = "nul", path = "", line = line_of(text, at) }
         end
         pos = at + #token
-        if is_number(token) or too_big(token) then
+        local valid = is_number(token)
+        if valid or too_big(token) then
           remember(tables[depth], keys[depth], token)
+        end
+        if not (valid or problem or WORDS[token]) then
+          problem = {
+            kind = "number",
+            path = table.concat(keys, ".", 2, depth),
+            line = line_of(text, at),
+            token = token,
+          }
         end
         want_key = objects[depth]
       end
@@ -273,9 +288,17 @@ end
 ---@param offset integer # lines in front of the decoded text
 ---@return string
 function M.describe(problem, offset)
+  local line, path = problem.line + offset, oneline.escape(problem.path)
+  if problem.kind == "nul" then
+    return ("line %d: a NUL character; the text behind it is not read"):format(line)
+  end
+  if problem.kind == "number" then
+    local at = path == "" and "" or (' (key "%s")'):format(path)
+    return ("line %d: %s is not a JSON number%s"):format(line, problem.token, at)
+  end
   return ('line %d: duplicate key "%s" (first on line %d); only its last value is read'):format(
-    problem.line + offset,
-    oneline.escape(problem.path),
+    line,
+    path,
     problem.first + offset
   )
 end

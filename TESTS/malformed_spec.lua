@@ -164,7 +164,7 @@ describe("data.format.json -- non-standard numbers the decoder accepts", functio
     assert.matches("NaN", err)
   end)
 
-  it(":JSON compact on NaN reports a render failure and leaves the scope alone", function()
+  it(":JSON compact on NaN names the line and leaves the scope alone", function()
     for _, name in ipairs({ "data", "data.config", "data.bindings", "data.bindings.usrcmds" }) do
       package.loaded[name] = nil
     end
@@ -179,8 +179,8 @@ describe("data.format.json -- non-standard numbers the decoder accepts", functio
 
     assert.same({ "NaN" }, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
     assert.is_true(
-      said(msgs, "render failed"),
-      "the failure is named as a render one, not a decode"
+      said(msgs, "line 1: NaN is not a JSON number"),
+      "the number is refused before anything is rendered"
     )
     vim.api.nvim_buf_delete(bufnr, { force = true })
   end)
