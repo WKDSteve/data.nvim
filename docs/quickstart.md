@@ -7,8 +7,8 @@ single line), put the cursor anywhere in the buffer, and run:
 :JSON
 ```
 
-That's `:JSON pretty` with no explicit action — the whole buffer, reformatted
-in place, 2-space indent.
+That's `:JSON pretty` with no explicit action — here the whole buffer (there is
+no range and no fenced block), reformatted in place, 2-space indent.
 
 A few more:
 

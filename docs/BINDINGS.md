@@ -12,8 +12,8 @@ output shape. Update the table below by hand alongside `bindings/usrcmds.lua`.
 ## User Commands
 
 `:JSON`, `:YAML`, `:XML`, each `[action] [args] [flags]` — range-aware (no range =
-whole buffer). `:Data` is a fourth, format-auto-detecting verb — see its own
-section below.
+a matching fenced block under the cursor, else the whole buffer). `:Data` is a
+fourth, format-auto-detecting verb — see its own section below.
 
 Every action below additionally accepts the four source/target flags
 (`--reg`, `--inplace`, `--split`, `--out-reg`) listed in their own table
