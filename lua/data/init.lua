@@ -14,6 +14,7 @@ local formats = require("data.format")
 local source_scope = require("data.scope.source")
 local sink_scope = require("data.scope.sink")
 local strip_bom = require("data.util.bom")
+local json_numbers = require("data.util.json_numbers")
 local raw_notify = require("lib.nvim.notify").create("[data]")
 
 local M = {}
@@ -218,15 +219,17 @@ end
 ---@internal
 --- `:JSON ndjson`: treat each non-blank line of the input as its own JSON
 --- object (rather than the whole input as one document) and pretty-print
---- it. A line that fails to decode is left completely unchanged -- one bad
---- line in a log dump shouldn't block reformatting the rest -- and the
---- total skipped is reported once as a single warning afterwards.
+--- it. A line that fails to decode, or that could only be written back with a
+--- loss, is left completely unchanged -- one bad line in a log dump shouldn't
+--- block reformatting the rest -- and the total skipped is reported once as a
+--- single warning afterwards.
 ---@param formatter Data.Formatter
 ---@param fmt string
 ---@param src string[]
 ---@param opts Data.RenderOpts
+---@param first_line integer # number of the first line, for messages
 ---@return string[] out
-local function run_ndjson(formatter, fmt, src, opts)
+local function run_ndjson(formatter, fmt, src, opts, first_line)
   -- Hoisted out of the loop below -- this is the one loop in the plugin
   -- whose iteration count scales with user input (ndjson line count), so a
   -- per-line table-field lookup is worth avoiding here specifically.
@@ -242,8 +245,12 @@ local function run_ndjson(formatter, fmt, src, opts)
       local value, derr, notes = safe_call(decode, line)
       local rendered, rerr
       if not derr then
-        opts.spelled = notes and notes.spelled
-        rendered, rerr = safe_call(render, value, "pretty", opts)
+        if notes and notes.problem then
+          rerr = json_numbers.describe(notes.problem, first_line + i - 2)
+        else
+          opts.spelled = notes and notes.spelled
+          rendered, rerr = safe_call(render, value, "pretty", opts)
+        end
       end
       if rendered and not rerr then
         table.move(rendered, 1, #rendered, #out + 1, out)
@@ -323,6 +330,35 @@ end
 ---@field value any  # the decoded document (nil when decoding was skipped)
 
 ---@internal
+--- Whether delivering the result would overwrite the input.
+---@param p Data.Prepared
+---@return boolean
+local function replaces_source(p)
+  return p.sink.kind == "inplace" or (p.sink.kind == "register" and p.sink.reg == p.source.reg)
+end
+
+---@internal
+--- Gate for a JSON text the decoder reads with a loss (a key that comes twice). A target that
+--- replaces the source is refused; any other target gets the result, and is told so.
+---@param p Data.Prepared
+---@param problem Data.JsonProblem
+---@param prefix string
+---@return boolean proceed
+local function problem_may_go(p, problem, prefix)
+  local from_buffer = p.source.kind == "buffer"
+  local what = json_numbers.describe(problem, from_buffer and p.source.s0 or 0)
+  if not from_buffer then
+    what = ("register '%s', %s"):format(p.source.reg, what)
+  end
+  if replaces_source(p) then
+    notify.error(prefix .. what .. " -- nothing written; use --split or --out-reg for a copy")
+    return false
+  end
+  notify.warn(prefix .. what)
+  return true
+end
+
+---@internal
 --- The prelude `run`, `convert` and `filter` share: look the formatter up,
 --- resolve the render options, resolve source/sink for the current buffer and
 --- decode the input. Reports and returns nil on any failure.
@@ -349,9 +385,9 @@ local function prepare(fmt, cmd, opts, flags, o)
   end
   ---@cast sink Data.Sink
 
-  local value
+  local value, notes
   if o.decode ~= false then
-    local derr, notes
+    local derr
     value, derr, notes = safe_call(formatter.decode, strip_bom(table.concat(source.lines, "\n")))
     if derr then
       notify.error(("%s decode failed: %s"):format(fmt:upper(), derr))
@@ -366,7 +402,8 @@ local function prepare(fmt, cmd, opts, flags, o)
     opts.spelled = notes and notes.spelled
   end
 
-  return {
+  ---@type Data.Prepared
+  local p = {
     formatter = formatter,
     opts = opts,
     bufnr = bufnr,
@@ -374,14 +411,10 @@ local function prepare(fmt, cmd, opts, flags, o)
     sink = sink,
     value = value,
   }
-end
-
----@internal
---- Whether delivering the result would overwrite the input.
----@param p Data.Prepared
----@return boolean
-local function replaces_source(p)
-  return p.sink.kind == "inplace" or (p.sink.kind == "register" and p.sink.reg == p.source.reg)
+  if notes and notes.problem and not problem_may_go(p, notes.problem, fmt:upper() .. ": ") then
+    return nil
+  end
+  return p
 end
 
 ---@internal
@@ -449,7 +482,9 @@ function M.run(fmt, mode, cmd, opts, flags)
   end
 
   if mode == "ndjson" then
-    deliver(p.sink, p.source, run_ndjson(p.formatter, fmt, p.source.lines, p.opts), fmt, mode)
+    local first_line = p.source.kind == "buffer" and p.source.s0 + 1 or 1
+    local out = run_ndjson(p.formatter, fmt, p.source.lines, p.opts, first_line)
+    deliver(p.sink, p.source, out, fmt, mode)
     return
   end
 
@@ -494,7 +529,7 @@ function M.convert(src_fmt, dst_fmt, cmd, opts, flags)
   end
 
   if src_fmt == "json" and dst_fmt == "yaml" then
-    p.opts.spelled = require("data.util.json_numbers").for_yaml(p.value, p.opts.spelled)
+    p.opts.spelled = json_numbers.for_yaml(p.value, p.opts.spelled)
   end
 
   local out, rerr = safe_call(dst_formatter.render, p.value, "pretty", p.opts)

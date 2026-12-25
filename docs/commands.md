@@ -84,6 +84,13 @@ blank lines or comments) is refused, and so is a result of zero lines (`{}`
 converted to YAML). The scope stays as it was. An older lib.nvim also drops keys
 without a value, so a scope made of those alone is refused too.
 
+**A JSON object with the same key twice** (`{"a": 1, "a": 2}`) is not written
+back: only the last value is read, the others would be gone. Every action that
+replaces its input refuses it and names the line in the file and the key; `"a"` and
+`"\u0061"` are the same key. With `--split` or `--out-reg` the result is made
+anyway, with a warning, and `infer` works the same way. `ndjson` leaves such a line
+as it is and reports it.
+
 **YAML comments** cannot be written back. `pretty`, `sort` and `filter --tree`
 refuse to replace a commented input; with `--split` or `--out-reg` they write a
 copy without the comments and say so. `to json` converts and says so too. A tab
