@@ -14,15 +14,12 @@ describe("test sheets", function()
     local s, err = sheet.load(path)
     it(s and sheet.spec_name(s) or path, function()
       assert(s, err)
-      -- not even opened here: testing.nvim saves the real clipboard and lists the open windows (PowerShell) before it
-      -- asks whether a live sheet may run, and puts the clipboard back afterwards. A sheet on the real clipboard that
-      -- forgot its `live` is not opened either.
-      if s.live or s.clipboard == "real" then
-        print(
-          "n/a  a live sheet or one on the real clipboard: only with `testing sheets run --live`"
-        )
-        return
-      end
+      -- a live sheet is skipped by testing.nvim before the clipboard or a window is looked at; one on the real
+      -- clipboard that forgot its `live` would run here and write the clipboard of this machine
+      assert(
+        s.clipboard ~= "real" or s.live,
+        "a sheet on the real clipboard has to be a live sheet"
+      )
       sheet.check(s, { root = root })
     end)
   end
