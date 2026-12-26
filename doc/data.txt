@@ -201,8 +201,9 @@ Full cheatsheet (including `<Tab>` completion behavior): docs/BINDINGS.md.
 
 `register.default` is what a bare `--reg`/`--out-reg` resolves to; `+` is
 the system clipboard. On a Neovim with no clipboard provider a BARE `--reg`
-falls back to `"` and says so, while an explicitly typed `--reg=+` is left
-alone and fails with the ordinary "register is empty" message instead.
+(or `--out-reg`) falls back to `"` and says so, while an explicitly typed
+`--reg=+` is left alone and fails with the ordinary "register is empty"
+message instead.
 `target.split` picks the direction `--split` opens in; "auto" (or anything
 that is not one of the four directions) honors your own 'splitbelow'/
 'splitright'. `preview.filter` makes |data-preview| the default for every
