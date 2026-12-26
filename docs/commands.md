@@ -123,7 +123,7 @@ block, else the whole buffer. Flags need an explicit action
 yanking it back. Each run opens its own — a second one never overwrites the
 first. Its `'filetype'` is the result's format (`json`/`yaml`/`xml`), except
 for `lines`/`keys`/`filter`, whose flattened `path: value` text is not a
-document in any of the three.
+document in any of the three (`filter --tree` writes a document and sets it).
 
 **`lines`/`keys` render exactly one line per leaf**, so control characters in a
 value are escaped: a newline shows as `\n`, a tab as `\t`, anything else in C0
@@ -167,8 +167,8 @@ scope — cancelling the very *first* prompt, before any clause exists, aborts
 instead and leaves the scope untouched. `line` matches against the same text
 `lines` would have shown for that entry (`path: value`), so a clause can match
 a value too, not just a path. A filter matching nothing also leaves the scope
-untouched, with a warning. `pickers.nvim` not installed is the one way any
-`data.nvim` command fails outright rather than degrading — see
+untouched, with a warning. Without `pickers.nvim`, `filter` fails outright
+instead of degrading, as `--preview` does without diff.nvim — see
 [integrations.md](integrations.md).
 
 **What `filter` does to the parts it keeps:**

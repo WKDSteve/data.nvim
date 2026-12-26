@@ -9,10 +9,12 @@ scripts/test.sh --file config    # only spec files whose name contains "config"
 
 The suite runs on [testing.nvim](https://github.com/WKDSteve/testing.nvim).
 `scripts/test.sh` looks up testing.nvim and every dependency (`lib.nvim`,
-`color_my_ascii.nvim`, `diff.nvim`, `pickers.nvim`) in four places, in this
-order: `$<NAME>_DIR` (for example `LIB_NVIM_DIR`), `.deps/<name>`, a sibling
-`../<name>` checkout, `stdpath('data')/lazy/<name>`. A dependency that is
-missing stops the run with exit code 1 and a message naming all four places.
+`color_my_ascii.nvim`, `diff.nvim`, `pickers.nvim`) in this order:
+`$<NAME>_DIR` (for example `LIB_NVIM_DIR`; a set override decides alone),
+`.deps/<name>`, a sibling `../<name>` checkout,
+`stdpath('data')/lazy/<name>`, `$REPOS_DIR/<name>`, and, in a worktree, beside
+the main checkout. A dependency that is missing stops the run with exit code 1
+and a message naming all the places.
 
 `color_my_ascii.nvim`, `pickers.nvim` and `diff.nvim` are optional for the
 plugin itself, but the test run loads them, so the specs that need one
