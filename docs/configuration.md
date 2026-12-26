@@ -47,7 +47,7 @@ given.
 names one explicitly and ignores this. `+` is the system clipboard — the case
 the register scope exists for is "I copied a payload out of a ticket tool". On
 a Neovim without a clipboard provider, `+` is permanently empty, so a *bare*
-`--reg` falls back to `"` and says so; an explicitly typed `--reg=+` is left
+`--reg` (or `--out-reg`) falls back to `"` and says so; an explicitly typed `--reg=+` is left
 alone and fails with the ordinary "register is empty" message instead, because
 that one was the user's own choice. See
 [commands.md](commands.md#source-and-target-flags).

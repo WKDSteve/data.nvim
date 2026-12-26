@@ -2,8 +2,8 @@
 
 ## A thin editor layer over lib.nvim
 
-data.nvim's own code is deliberately small: `lua/data/format/{json,yaml,xml}.lua`
-are each under 100 lines, thin adapters rather than parsers/encoders. The actual
+data.nvim's own format code is deliberately small: `lua/data/format/{json,yaml,xml}.lua`
+are thin adapters rather than parsers/encoders. The actual
 decode/encode for all three formats, the shared null sentinel, and the recursive
 path-flattening `lines`/`keys` need, live in `lib.nvim` (`lib.nvim.json`,
 `lib.lua.json.encode`, `lib.lua.yaml`, `lib.lua.xml`, `lib.lua.null`,
@@ -11,7 +11,7 @@ path-flattening `lines`/`keys` need, live in `lib.nvim` (`lib.nvim.json`,
 here. This mirrors how `replacer.nvim` uses `pickers.refine` rather than owning a
 filter stack: the generic capability belongs one level down, the plugin is the
 command/scope/UI wiring on top. Adding `:YAML` and `:XML` (once `lib.nvim` had the
-matching encoder/decoder) was almost entirely that kind of wiring: one ~90-line
+matching encoder/decoder) was almost entirely that kind of wiring: one
 format adapter each, plus a route-factory refactor in `bindings/usrcmds.lua` — no
 new decode/encode/flatten logic in this repo at all.
 
@@ -215,9 +215,10 @@ that was never the expensive part of either function.
 `:JSON <action>`/`:YAML <action>`/`:XML <action>` (one verb per format, several
 subcommands each) instead of `:JSONPretty`, `:JSONCompact`, etc. —
 `lib.nvim.bindings.usercmd.composer` builds the whole tree (dispatch, `<Tab>`
-completion, Markdown docgen for [BINDINGS.md](BINDINGS.md)) from one declarative
-route table per verb. All three verbs share a single route-factory function
-(`bindings/usrcmds.lua`'s `make_routes`) since their actions are identical apart
-from `compact` (JSON and XML, not YAML) — adding `:XML` after `:YAML` meant one
+completion) from one declarative route table per verb
+([BINDINGS.md](BINDINGS.md) is written by hand). All three verbs share a single
+route-factory function (`bindings/usrcmds.lua`'s `make_routes`) since their
+actions are identical apart from a few switches (`compact`, `ndjson`, `to`,
+`infer`, `filter --tree`) — adding `:XML` after `:YAML` meant one
 more `make_verb(...)` call, not a duplicated route table. Same composer pattern
 `cascade.nvim`/`replacer.nvim`/`gopath.nvim` already use.
