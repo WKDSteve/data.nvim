@@ -159,3 +159,61 @@ describe("data.format.xml attribute values: tabs and line breaks", function()
     assert.same({ '<a k="1&#10;2&#13;3&#9;4"><b k="&#10;">t</b><c/></a>' }, lines)
   end)
 end)
+
+describe("data.format.xml attribute values typed over several lines", function()
+  local source = { "<svg>", '  <path d="M 0 0', "\t\tL 1&#10;1", '     Z" e="a\tb"/>', "</svg>" }
+  local text = table.concat(source, "\n")
+
+  for _, mode in ipairs({ "pretty", "sort" }) do
+    it(mode .. ": leaves them as they stand, and a second run changes nothing", function()
+      local lines = xml_fmt.render(xml_fmt.decode(text), mode)
+      ---@diagnostic disable-next-line: undefined-field
+      assert.same(source, lines)
+      local again = xml_fmt.render(xml_fmt.decode(table.concat(lines, "\n")), mode)
+      ---@diagnostic disable-next-line: undefined-field
+      assert.same(source, again)
+    end)
+  end
+
+  it("compact: writes a space for each, a reference stays", function()
+    local lines = xml_fmt.render(xml_fmt.decode(text), "compact")
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ '<svg><path d="M 0 0   L 1&#10;1      Z" e="a b"/></svg>' }, lines)
+  end)
+
+  it("keeps a literal CR of a value in pretty, where compact writes one space", function()
+    local value = xml_fmt.decode('<a k="1\r\n2"/>')
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ '<a k="1\r', '2"/>' }, xml_fmt.render(value, "pretty"))
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ '<a k="1 2"/>' }, xml_fmt.render(value, "compact"))
+  end)
+
+  it("writes the value set since decoding, not the one of the source", function()
+    local value = xml_fmt.decode('<a k="1\n2"/>')
+    value.attrs.k = "3\n4"
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ '<a k="3&#10;4"/>' }, xml_fmt.render(value, "pretty"))
+  end)
+end)
+
+describe("data.format.xml CR in text", function()
+  it("writes a referenced one as a reference again, in every writing mode", function()
+    local value = xml_fmt.decode("<a><b>1&#13;2</b><c>3&#xD;&#10;4</c></a>")
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same(
+      { "<a>", "  <b>1&#13;2</b>", "  <c>3&#13;", "4</c>", "</a>" },
+      xml_fmt.render(value, "pretty")
+    )
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ "<a><b>1&#13;2</b><c>3&#13;&#10;4</c></a>" }, xml_fmt.render(value, "compact"))
+  end)
+
+  it("reads a literal CR LF or CR as LF, as XML does, CDATA included", function()
+    local value = xml_fmt.decode("<a><b>1\r\n2\r3</b><c><![CDATA[4\r\n5]]></c></a>")
+    ---@diagnostic disable-next-line: undefined-field
+    assert.equals("1\n2\n3", value.children[1].children[1])
+    ---@diagnostic disable-next-line: undefined-field
+    assert.equals("4\n5", value.children[2].children[1])
+  end)
+end)

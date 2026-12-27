@@ -119,15 +119,35 @@ local function unresolved_from(text, pos)
   return nil
 end
 
---- `text` with every literal tab and line break inside an attribute value turned into a space (a CR LF
---- pair into one), as XML's attribute-value normalization reads it. One written as a character
---- reference (`&#10;`) is not literal and stays. `lib.lua.xml.decode` does not do this, and without
---- it the two cannot be told apart once decoded. `text` must already have decoded without error.
+--- A literal tab, LF or CR inside an attribute value, marked so it survives the decoder as what it is:
+--- NUL has no place in XML, so no value holds these pairs by itself.
+---@type table<string, string>
+local MARK = { ["\t"] = "\0t", ["\n"] = "\0n", ["\r"] = "\0r" }
+---@type table<string, string>
+local UNMARK = { t = "\t", n = "\n", r = "\r" }
+
+---@internal
+--- What a marked attribute value means to an XML reader: a space for each literal tab or line break,
+--- one for a CR LF pair.
+---@param marked string
+---@return string
+local function attr_meaning(marked)
+  return (marked:gsub("%zr%zn", " "):gsub("%z[tnr]", " "))
+end
+
+---@internal
+--- `text` as `lib.lua.xml.decode` has to see it, which normalizes neither of these itself: the literal
+--- tabs and line breaks of attribute values marked, so that they can be told from character references
+--- (`&#10;`), and every other literal CR LF or CR turned into LF, as XML reads a line end. A CR that
+--- is still there after decoding was a reference. `text` must already have decoded without error.
 ---@param text string
 ---@param pos integer # where the root element starts
 ---@return string
-local function normalize_attr_space(text, pos)
+local function for_decoder(text, pos)
   local out, done = {}, 1
+  local function line_ends(upto)
+    out[#out + 1] = (text:sub(done, upto):gsub("\r\n?", "\n"))
+  end
   while true do
     local lt = text:find("<", pos, true)
     if not lt then
@@ -144,8 +164,8 @@ local function normalize_attr_space(text, pos)
         local close = text:find(text:sub(at, at), at + 1, true)
         local value = text:sub(at + 1, close - 1)
         if value:find("[\t\r\n]") then
-          out[#out + 1] = text:sub(done, at)
-          out[#out + 1] = (value:gsub("\r\n", " "):gsub("[\t\r\n]", " "))
+          line_ends(at)
+          out[#out + 1] = (value:gsub("[\t\r\n]", MARK))
           done = close
         end
         at = text:find("[\"'>]", close + 1)
@@ -153,8 +173,28 @@ local function normalize_attr_space(text, pos)
       pos = at + 1
     end
   end
-  out[#out + 1] = text:sub(done)
+  line_ends(#text)
   return table.concat(out)
+end
+
+---@internal
+--- Give every marked attribute value under `element` its meaning, and note the marked form in
+--- `literal` for the modes that write the value as the source has it.
+---@param element table
+---@param literal table<table, table<string, string>>
+local function unmark(element, literal)
+  for name, value in pairs(element.attrs) do
+    if value:find("%z") then
+      literal[element] = literal[element] or {}
+      literal[element][name] = value
+      element.attrs[name] = attr_meaning(value)
+    end
+  end
+  for _, child in ipairs(element.children) do
+    if type(child) == "table" then
+      unmark(child, literal)
+    end
+  end
 end
 
 --- Decode an XML string into an element tree. What the tree cannot carry is noted on the root's
@@ -169,14 +209,16 @@ function M.decode(text)
   end
   local start = root_start(text)
   -- Decoded a second time only when it matters, so an error names a position in the text as given.
-  local normalized = normalize_attr_space(text, start)
-  if normalized ~= text then
-    root = assert(xml.decode(normalized))
+  local prepared, literal = for_decoder(text, start), {}
+  if prepared ~= text then
+    root = assert(xml.decode(prepared))
+    unmark(root, literal)
   end
   return setmetatable(root, {
     __xml_prolog = (text:sub(1, start - 1):gsub("%s+$", "")),
     __xml_comments = comment_from(text, start),
     __xml_unresolved = unresolved_from(text, start),
+    __xml_literal = literal,
   })
 end
 
@@ -216,21 +258,54 @@ end
 local ATTR_SPACE = { ["\t"] = "&#9;", ["\n"] = "&#10;", ["\r"] = "&#13;" }
 
 ---@internal
---- A tab or line break left in an attribute value of the encoder's output was a character reference
---- in the source (or was set by the caller). Written raw it would read back as a space, so it goes
---- back as a reference. The encoder escapes `<` and `>` everywhere but in its tags, and puts its
---- indentation between them, so inside `<...>` such a character can only be part of a value.
+--- A tab, LF or CR in the encoder's output that the value really holds (from a character reference, or
+--- set by the caller) goes back as a reference: written raw it would read back as something else. The
+--- encoder escapes `<` and `>` everywhere but in its tags and puts only indentation between them, so
+--- inside `<...>` such a character is part of an attribute value, and a CR anywhere is content.
 ---@param encoded string
 ---@return string
-local function escape_attr_space(encoded)
+local function escape_controls(encoded)
   return (
-    encoded:gsub("<[^<>]*>", function(tag)
-      return (tag:gsub("[\t\r\n]", ATTR_SPACE))
-    end)
+    encoded
+      :gsub("<[^<>]*>", function(tag)
+        return (tag:gsub("[\t\r\n]", ATTR_SPACE))
+      end)
+      :gsub("\r", "&#13;")
   )
 end
 
+---@internal
+--- `value` with the marked form of every attribute value that had literal tabs or line breaks, and
+--- still means the same. `value` itself is not changed.
+---@param value any
+---@return any
+local function with_literal(value)
+  local meta = getmetatable(value)
+  local literal = meta and meta.__xml_literal
+  if not literal or not next(literal) then
+    return value
+  end
+  local function copy(element)
+    if type(element) ~= "table" then
+      return element
+    end
+    local attrs, children = {}, {}
+    for name, v in pairs(element.attrs) do
+      local marked = literal[element] and literal[element][name]
+      attrs[name] = (marked and attr_meaning(marked) == v) and marked or v
+    end
+    for i, child in ipairs(element.children) do
+      children[i] = copy(child)
+    end
+    return { tag = element.tag, attrs = attrs, children = children }
+  end
+  return copy(value)
+end
+
 --- Render a decoded element tree in one of data.nvim's XML modes.
+---
+--- `pretty` and `sort` leave a tab or line break typed into an attribute value where it is, so a long
+--- value over several lines stays that way; `compact` writes what it means, a space.
 ---
 --- `pretty` and `sort` are identical: `lib.lua.xml.encode` already sorts
 --- attribute names on every call, and element order is a property of the
@@ -249,11 +324,12 @@ function M.render(value, mode, opts)
     if type(indent) ~= "number" or indent < 1 then
       indent = 2
     end
-    local str, err = xml.encode.pretty(value, { indent = indent })
+    local str, err = xml.encode.pretty(with_literal(value), { indent = indent })
     if not str then
       return nil, err
     end
-    return with_prolog(value, vim.split(escape_attr_space(str), "\n", { plain = true })), nil
+    str = escape_controls(str):gsub("%z([tnr])", UNMARK)
+    return with_prolog(value, vim.split(str, "\n", { plain = true })), nil
   end
 
   if mode == "compact" then
@@ -263,7 +339,7 @@ function M.render(value, mode, opts)
     end
     -- A line break left after the attribute values can only come from a text node, and a buffer line
     -- cannot hold one: as a character reference it reads back as the same content.
-    return with_prolog(value, { (escape_attr_space(str):gsub("\n", "&#10;")) }), nil
+    return with_prolog(value, { (escape_controls(str):gsub("\n", "&#10;")) }), nil
   end
 
   if mode == "lines" or mode == "keys" then

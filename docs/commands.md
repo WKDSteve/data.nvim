@@ -114,9 +114,11 @@ comments) is kept as it was by `pretty`, `sort` and `compact`. **XML comments** 
 behind the root element cannot be written back: the same rule as for YAML applies.
 
 **Tabs and line breaks in XML attribute values** follow XML's own rule. One typed literally into a
-value is only a space to an XML reader, and is read and written as one (a CR LF pair as one space).
-One written as a character reference (`&#9;`, `&#10;`, `&#13;`) is part of the value, and `pretty`,
-`sort` and `compact` write it back as a reference.
+value is only a space to an XML reader: `pretty` and `sort` leave it as it stands (a long SVG
+`d="..."` over several lines stays so), `compact` writes the space (one for a CR LF pair), and
+`lines`, `keys` and `filter` read it as one. One written as a character reference (`&#9;`, `&#10;`,
+`&#13;`) is part of the value and is written back as a reference. **A CR in text** is treated the same
+way: `&#13;` stays a reference, a literal CR LF or CR is a line end and is written as LF.
 
 **XML entity references** other than `&amp; &lt; &gt; &quot; &apos;` and numeric ones (`&nbsp;`,
 or one a DOCTYPE defines) are not resolved; a rewrite would turn `&nbsp;` into `&amp;nbsp;`. It is

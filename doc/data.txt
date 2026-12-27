@@ -157,9 +157,11 @@ attributes and never reorders elements. See |data-lib| and each
 `data.format.*` module's own doc comment.
 
 A tab or line break typed literally into an XML attribute value is only a
-space to an XML reader, and is read and written as one (a CR LF pair as one
-space). One written as a character reference (`&#9;`, `&#10;`, `&#13;`) stays
-a reference in pretty, sort and compact.
+space to an XML reader: pretty and sort leave it as it stands, compact writes
+the space (one for a CR LF pair), and lines, keys and filter read it as one.
+One written as a character reference (`&#9;`, `&#10;`, `&#13;`) stays a
+reference. A `&#13;` in text stays a reference too; a literal CR LF or CR
+there is a line end and is written as LF.
 
 Malformed input in the resolved scope leaves the buffer untouched and
 reports an error notification instead of partially overwriting anything.
