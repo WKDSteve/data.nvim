@@ -98,3 +98,17 @@ describe("data.format.xml.render", function()
     assert.is_not_nil(err)
   end)
 end)
+
+describe("data.format.xml compact: line breaks in text and attributes", function()
+  it(
+    "writes them as character references, so the result is one line with the same content",
+    function()
+      local decoded = xml_fmt.decode('<a k="x\ny"><b>one\ntwo</b></a>')
+      local lines = xml_fmt.render(decoded, "compact")
+      ---@diagnostic disable-next-line: undefined-field
+      assert.same({ '<a k="x&#10;y"><b>one&#10;two</b></a>' }, lines)
+      ---@diagnostic disable-next-line: undefined-field
+      assert.same(decoded, xml_fmt.decode(lines[1]))
+    end
+  )
+end)

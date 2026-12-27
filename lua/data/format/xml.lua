@@ -74,7 +74,9 @@ function M.render(value, mode, opts)
     if not str then
       return nil, err
     end
-    return { str }, nil
+    -- A line break can only come from a text node or an attribute value here, and a buffer line
+    -- cannot hold one: as a character reference it reads back as the same content.
+    return { (str:gsub("\n", "&#10;")) }, nil
   end
 
   if mode == "lines" or mode == "keys" then
