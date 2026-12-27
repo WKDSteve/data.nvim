@@ -307,3 +307,13 @@ describe(":YAML to json with flow values or tags", function()
     assert.equals(1, #after)
   end)
 end)
+
+describe("data.format.yaml lines/keys: control characters in a key", function()
+  it("a quoted key with an escaped newline stays one line", function()
+    local decoded = yaml_fmt.decode('"a\\nb": 1')
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ "a\\nb" }, yaml_fmt.render(decoded, "keys"))
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ "a\\nb: 1" }, yaml_fmt.render(decoded, "lines"))
+  end)
+end)

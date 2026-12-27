@@ -52,4 +52,23 @@ function M.escape(s)
   end))
 end
 
+--- `M.escape` for a flattened path: every segment is escaped, the separator
+--- stays as configured (it may itself be a tab).
+---@param path string
+---@param sep? string # default "."
+---@return string
+function M.path(path, sep)
+  if not path:find("%c") then
+    return path
+  end
+  if type(sep) ~= "string" or sep == "" then
+    sep = "."
+  end
+  local parts = vim.split(path, sep, { plain = true })
+  for i, part in ipairs(parts) do
+    parts[i] = M.escape(part)
+  end
+  return table.concat(parts, sep)
+end
+
 return M

@@ -219,8 +219,8 @@ function M.render(value, mode, opts)
     end
     local spelled = (mode == "lines") and spelling.leaves(value) or {}
     for i, item in ipairs(items) do
-      out[i] = (mode == "keys") and item.path
-        or (item.path .. ": " .. display(item.value, spelled[i]))
+      local path = oneline.path(item.path, opts.sep)
+      out[i] = (mode == "keys") and path or (path .. ": " .. display(item.value, spelled[i]))
     end
     return out, nil
   end
