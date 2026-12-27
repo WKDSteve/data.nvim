@@ -84,6 +84,9 @@ blank lines or comments) is refused, and so is a result of zero lines (`{}`
 converted to YAML). The scope stays as it was. An older lib.nvim also drops keys
 without a value, so a scope made of those alone is refused too.
 
+**A number with a leading zero** (`id: 00123`) is written to JSON as the text `"00123"`, since
+it is mostly a code and not a count.
+
 **Empty objects and arrays** keep their form in `:JSON to yaml`: they are written as
 `{}` and `[]`, since YAML reads a key or item without a value as `null`.
 

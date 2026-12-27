@@ -493,6 +493,26 @@ local function references_may_go(p, prefix)
   return true
 end
 
+---@internal
+--- A bare `00123` in YAML reads as a number and would reach JSON as `123`: what starts with a zero
+--- and another digit is a code or an id, so it stays the text it was.
+---@param value any # a decoded YAML document, changed in place
+local function keep_leading_zeros(value)
+  if type(value) ~= "table" then
+    return
+  end
+  local meta = getmetatable(value)
+  local raws = meta and meta.__yaml_raw
+  for k, v in pairs(value) do
+    local raw = raws and raws[k]
+    if type(v) == "number" and raw and raw.text:find("^[-+]?0%d") then
+      value[k] = raw.text
+    else
+      keep_leading_zeros(v)
+    end
+  end
+end
+
 --- Format the resolved input -- the buffer scope (range, fenced block, or
 --- whole buffer) or a register (`--reg`) -- and deliver the result to the
 --- resolved target (in place, a scratch split, or a register).
@@ -560,6 +580,10 @@ function M.convert(src_fmt, dst_fmt, cmd, opts, flags)
 
   if dst_fmt == "json" and not opaque_may_go(p, "YAML -> JSON: ") then
     return
+  end
+
+  if src_fmt == "yaml" and dst_fmt == "json" then
+    keep_leading_zeros(p.value)
   end
 
   local restore
