@@ -191,3 +191,18 @@ describe("data.format.json: big numbers through filter --tree", function()
     assert.same({ "[18446744073709551615]" }, json_fmt.render(pruned, "compact"))
   end)
 end)
+
+describe("data.format.json lines/keys: control characters in a key", function()
+  local value = { ["a\nb"] = { ["c\td"] = 1 } }
+
+  it("keys: the path stays one line", function()
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ "a\\nb.c\\td" }, json_fmt.render(value, "keys"))
+  end)
+
+  it("lines: the path stays one line and the separator is kept as given", function()
+    local tabbed = { ["a\nb"] = { ["c\rd"] = 1 } }
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ "a\\nb\tc\\rd: 1" }, json_fmt.render(tabbed, "lines", { sep = "\t" }))
+  end)
+end)
