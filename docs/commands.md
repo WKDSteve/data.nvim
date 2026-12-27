@@ -110,6 +110,10 @@ decoder notes them; with an older one the comments are dropped silently.
 comments) is kept as it was by `pretty`, `sort` and `compact`. **XML comments** inside or
 behind the root element cannot be written back: the same rule as for YAML applies.
 
+**XML entity references** other than `&amp; &lt; &gt; &quot; &apos;` and numeric ones (`&nbsp;`,
+or one a DOCTYPE defines) are not resolved; a rewrite would turn `&nbsp;` into `&amp;nbsp;`. It is
+refused for the input itself and only warned about for a copy.
+
 **Flow values and tags** (`[1, 2]`, `{a: 1}`, `!Ref`) are read as text, so
 `to json` would write them as strings. It refuses to replace such an input and
 names the line; with `--split` or `--out-reg` it writes the copy and says so.

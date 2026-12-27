@@ -467,6 +467,32 @@ local function opaque_may_go(p, prefix)
   return true
 end
 
+---@internal
+--- Gate for a rewrite of XML with an entity reference the decoder cannot resolve (`&nbsp;`, or one
+--- a DOCTYPE defines): it would come back as `&amp;nbsp;`. A target that replaces the source is
+--- refused; any other target gets the result, and is told so.
+---@param p Data.Prepared
+---@param prefix string
+---@return boolean proceed
+local function references_may_go(p, prefix)
+  local found = p.formatter.find_unresolved and p.formatter.find_unresolved(p.value)
+  if not found then
+    return true
+  end
+  local offset = p.source.kind == "buffer" and p.source.s0 or 0
+  local what = ("line %d: %s cannot be resolved and would be written as &amp;%s"):format(
+    found.line + offset,
+    found.reference,
+    found.reference:sub(2)
+  )
+  if replaces_source(p) then
+    notify.error(prefix .. what .. " -- nothing written; use --split or --out-reg for a copy")
+    return false
+  end
+  notify.warn(prefix .. what)
+  return true
+end
+
 --- Format the resolved input -- the buffer scope (range, fenced block, or
 --- whole buffer) or a register (`--reg`) -- and deliver the result to the
 --- resolved target (in place, a scratch split, or a register).
@@ -493,6 +519,10 @@ function M.run(fmt, mode, cmd, opts, flags)
     (mode == "pretty" or mode == "sort" or mode == "compact")
     and not comments_may_go(p, fmt:upper() .. ": ")
   then
+    return
+  end
+
+  if mode ~= "lines" and mode ~= "keys" and not references_may_go(p, fmt:upper() .. ": ") then
     return
   end
 

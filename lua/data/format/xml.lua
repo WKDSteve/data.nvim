@@ -93,6 +93,32 @@ local function comment_from(text, pos)
   end
 end
 
+---@internal
+---@type table<string, true>
+local ENTITIES = { amp = true, lt = true, gt = true, quot = true, apos = true }
+
+---@internal
+--- The first reference from `pos` on that the decoder cannot resolve. It stays text then, and the
+--- encoder escapes its `&`: the document would say something else.
+---@param text string
+---@param pos integer
+---@return { line: integer, reference: string }|nil
+local function unresolved_from(text, pos)
+  -- comments and CDATA sections hold no references; their line breaks stay for the line number
+  local function blank(part)
+    return (part:gsub("[^\n]", ""))
+  end
+  local head, body = text:sub(1, pos - 1), text:sub(pos)
+  body = body:gsub("<!%-%-.-%-%->", blank):gsub("<!%[CDATA%[.-%]%]>", blank)
+  for at, name in body:gmatch("()&([^%s&;<]+);") do
+    if not (ENTITIES[name] or name:find("^#%d+$") or name:find("^#[xX]%x+$")) then
+      local _, breaks = (head .. body:sub(1, at - 1)):gsub("\n", "")
+      return { line = breaks + 1, reference = "&" .. name .. ";" }
+    end
+  end
+  return nil
+end
+
 --- Decode an XML string into an element tree. What the tree cannot carry is noted on the root's
 --- metatable: the text in front of the root element, and whether there are comments behind it.
 ---@param text string
@@ -107,6 +133,7 @@ function M.decode(text)
   return setmetatable(root, {
     __xml_prolog = (text:sub(1, start - 1):gsub("%s+$", "")),
     __xml_comments = comment_from(text, start),
+    __xml_unresolved = unresolved_from(text, start),
   })
 end
 
@@ -117,6 +144,14 @@ end
 function M.has_comments(value)
   local meta = getmetatable(value)
   return (meta and meta.__xml_comments) == true
+end
+
+--- The first entity reference in the decoded text that a rewrite would change, or nil.
+---@param value any
+---@return { line: integer, reference: string }|nil
+function M.find_unresolved(value)
+  local meta = getmetatable(value)
+  return meta and meta.__xml_unresolved
 end
 
 ---@internal
