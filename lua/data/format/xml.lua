@@ -35,12 +35,102 @@ local function display(v)
   return tostring(v)
 end
 
---- Decode an XML string into an element tree.
+---@internal
+--- The position after the markup declaration (`<!DOCTYPE ...>`) that starts at `at`.
+---@param text string
+---@param at integer
+---@return integer
+local function after_declaration(text, at)
+  local depth = 0
+  for pos, c in text:gmatch("()([<>])") do
+    if pos >= at then
+      depth = depth + (c == "<" and 1 or -1)
+      if depth == 0 then
+        return pos + 1
+      end
+    end
+  end
+  return #text + 1
+end
+
+---@internal
+--- Where the root element starts, read the way `lib.lua.xml.decode` reads what is in front of it.
+---@param text string
+---@return integer
+local function root_start(text)
+  local pos = text:find("%S") or 1
+  if text:sub(pos, pos + 1) == "<?" then
+    pos = text:find("?>", pos, true) + 2
+  end
+  while true do
+    pos = text:find("%S", pos) or #text + 1
+    if text:sub(pos, pos + 3) == "<!--" then
+      pos = text:find("-->", pos, true) + 3
+    elseif text:sub(pos, pos + 1) == "<!" then
+      pos = after_declaration(text, pos)
+    else
+      return pos
+    end
+  end
+end
+
+---@internal
+--- Whether there is a comment from `pos` on; `<!--` inside a CDATA section is text.
+---@param text string
+---@param pos integer
+---@return boolean
+local function comment_from(text, pos)
+  while true do
+    local at = text:find("<!", pos, true)
+    if not at then
+      return false
+    end
+    if text:sub(at, at + 3) == "<!--" then
+      return true
+    end
+    local stop = text:find("]]>", at, true)
+    pos = stop and stop + 3 or #text + 1
+  end
+end
+
+--- Decode an XML string into an element tree. What the tree cannot carry is noted on the root's
+--- metatable: the text in front of the root element, and whether there are comments behind it.
 ---@param text string
 ---@return any decoded
 ---@return string|nil err
 function M.decode(text)
-  return xml.decode(text)
+  local root, err = xml.decode(text)
+  if not root then
+    return nil, err
+  end
+  local start = root_start(text)
+  return setmetatable(root, {
+    __xml_prolog = (text:sub(1, start - 1):gsub("%s+$", "")),
+    __xml_comments = comment_from(text, start),
+  })
+end
+
+--- Whether the decoded text has comments that no rewrite can carry over. Those in front of the
+--- root element are kept with the prolog.
+---@param value any
+---@return boolean
+function M.has_comments(value)
+  local meta = getmetatable(value)
+  return (meta and meta.__xml_comments) == true
+end
+
+---@internal
+--- `lines`, behind the XML declaration, DOCTYPE and comments the source had in front of the root.
+---@param value any
+---@param lines string[]
+---@return string[]
+local function with_prolog(value, lines)
+  local meta = getmetatable(value)
+  local prolog = meta and meta.__xml_prolog
+  if not prolog or prolog == "" then
+    return lines
+  end
+  return vim.list_extend(vim.split(prolog:gsub("^%s+", ""), "\r?\n"), lines)
 end
 
 --- Render a decoded element tree in one of data.nvim's XML modes.
@@ -66,7 +156,7 @@ function M.render(value, mode, opts)
     if not str then
       return nil, err
     end
-    return vim.split(str, "\n", { plain = true }), nil
+    return with_prolog(value, vim.split(str, "\n", { plain = true })), nil
   end
 
   if mode == "compact" then
@@ -76,7 +166,7 @@ function M.render(value, mode, opts)
     end
     -- A line break can only come from a text node or an attribute value here, and a buffer line
     -- cannot hold one: as a character reference it reads back as the same content.
-    return { (str:gsub("\n", "&#10;")) }, nil
+    return with_prolog(value, { (str:gsub("\n", "&#10;")) }), nil
   end
 
   if mode == "lines" or mode == "keys" then

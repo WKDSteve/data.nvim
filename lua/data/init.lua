@@ -489,7 +489,10 @@ function M.run(fmt, mode, cmd, opts, flags)
     return
   end
 
-  if (mode == "pretty" or mode == "sort") and not comments_may_go(p, fmt:upper() .. ": ") then
+  if
+    (mode == "pretty" or mode == "sort" or mode == "compact")
+    and not comments_may_go(p, fmt:upper() .. ": ")
+  then
     return
   end
 

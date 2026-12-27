@@ -106,6 +106,10 @@ copy without the comments and say so. `to json` converts and says so too. A tab
 in the indentation is refused. Comment detection needs a lib.nvim whose YAML
 decoder notes them; with an older one the comments are dropped silently.
 
+**XML in front of the root element** (the `<?xml ...?>` declaration, a DOCTYPE,
+comments) is kept as it was by `pretty`, `sort` and `compact`. **XML comments** inside or
+behind the root element cannot be written back: the same rule as for YAML applies.
+
 **Flow values and tags** (`[1, 2]`, `{a: 1}`, `!Ref`) are read as text, so
 `to json` would write them as strings. It refuses to replace such an input and
 names the line; with `--split` or `--out-reg` it writes the copy and says so.
