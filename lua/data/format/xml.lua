@@ -119,6 +119,44 @@ local function unresolved_from(text, pos)
   return nil
 end
 
+--- `text` with every literal tab and line break inside an attribute value turned into a space (a CR LF
+--- pair into one), as XML's attribute-value normalization reads it. One written as a character
+--- reference (`&#10;`) is not literal and stays. `lib.lua.xml.decode` does not do this, and without
+--- it the two cannot be told apart once decoded. `text` must already have decoded without error.
+---@param text string
+---@param pos integer # where the root element starts
+---@return string
+local function normalize_attr_space(text, pos)
+  local out, done = {}, 1
+  while true do
+    local lt = text:find("<", pos, true)
+    if not lt then
+      break
+    end
+    if text:sub(lt, lt + 3) == "<!--" then
+      pos = select(2, text:find("-->", lt + 4, true)) + 1
+    elseif text:sub(lt, lt + 8) == "<![CDATA[" then
+      pos = select(2, text:find("]]>", lt + 9, true)) + 1
+    else
+      -- a tag: outside its quoted values the first `>` ends it
+      local at = text:find("[\"'>]", lt + 1)
+      while text:sub(at, at) ~= ">" do
+        local close = text:find(text:sub(at, at), at + 1, true)
+        local value = text:sub(at + 1, close - 1)
+        if value:find("[\t\r\n]") then
+          out[#out + 1] = text:sub(done, at)
+          out[#out + 1] = (value:gsub("\r\n", " "):gsub("[\t\r\n]", " "))
+          done = close
+        end
+        at = text:find("[\"'>]", close + 1)
+      end
+      pos = at + 1
+    end
+  end
+  out[#out + 1] = text:sub(done)
+  return table.concat(out)
+end
+
 --- Decode an XML string into an element tree. What the tree cannot carry is noted on the root's
 --- metatable: the text in front of the root element, and whether there are comments behind it.
 ---@param text string
@@ -130,6 +168,11 @@ function M.decode(text)
     return nil, err
   end
   local start = root_start(text)
+  -- Decoded a second time only when it matters, so an error names a position in the text as given.
+  local normalized = normalize_attr_space(text, start)
+  if normalized ~= text then
+    root = assert(xml.decode(normalized))
+  end
   return setmetatable(root, {
     __xml_prolog = (text:sub(1, start - 1):gsub("%s+$", "")),
     __xml_comments = comment_from(text, start),
@@ -168,6 +211,25 @@ local function with_prolog(value, lines)
   return vim.list_extend(vim.split(prolog:gsub("^%s+", ""), "\r?\n"), lines)
 end
 
+---@internal
+---@type table<string, string>
+local ATTR_SPACE = { ["\t"] = "&#9;", ["\n"] = "&#10;", ["\r"] = "&#13;" }
+
+---@internal
+--- A tab or line break left in an attribute value of the encoder's output was a character reference
+--- in the source (or was set by the caller). Written raw it would read back as a space, so it goes
+--- back as a reference. The encoder escapes `<` and `>` everywhere but in its tags, and puts its
+--- indentation between them, so inside `<...>` such a character can only be part of a value.
+---@param encoded string
+---@return string
+local function escape_attr_space(encoded)
+  return (
+    encoded:gsub("<[^<>]*>", function(tag)
+      return (tag:gsub("[\t\r\n]", ATTR_SPACE))
+    end)
+  )
+end
+
 --- Render a decoded element tree in one of data.nvim's XML modes.
 ---
 --- `pretty` and `sort` are identical: `lib.lua.xml.encode` already sorts
@@ -191,7 +253,7 @@ function M.render(value, mode, opts)
     if not str then
       return nil, err
     end
-    return with_prolog(value, vim.split(str, "\n", { plain = true })), nil
+    return with_prolog(value, vim.split(escape_attr_space(str), "\n", { plain = true })), nil
   end
 
   if mode == "compact" then
@@ -199,9 +261,9 @@ function M.render(value, mode, opts)
     if not str then
       return nil, err
     end
-    -- A line break can only come from a text node or an attribute value here, and a buffer line
+    -- A line break left after the attribute values can only come from a text node, and a buffer line
     -- cannot hold one: as a character reference it reads back as the same content.
-    return with_prolog(value, { (str:gsub("\n", "&#10;")) }), nil
+    return with_prolog(value, { (escape_attr_space(str):gsub("\n", "&#10;")) }), nil
   end
 
   if mode == "lines" or mode == "keys" then

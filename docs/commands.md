@@ -113,6 +113,11 @@ decoder notes them; with an older one the comments are dropped silently.
 comments) is kept as it was by `pretty`, `sort` and `compact`. **XML comments** inside or
 behind the root element cannot be written back: the same rule as for YAML applies.
 
+**Tabs and line breaks in XML attribute values** follow XML's own rule. One typed literally into a
+value is only a space to an XML reader, and is read and written as one (a CR LF pair as one space).
+One written as a character reference (`&#9;`, `&#10;`, `&#13;`) is part of the value, and `pretty`,
+`sort` and `compact` write it back as a reference.
+
 **XML entity references** other than `&amp; &lt; &gt; &quot; &apos;` and numeric ones (`&nbsp;`,
 or one a DOCTYPE defines) are not resolved; a rewrite would turn `&nbsp;` into `&amp;nbsp;`. It is
 refused for the input itself and only warned about for a copy.

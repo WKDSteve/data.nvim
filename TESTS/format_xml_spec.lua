@@ -103,7 +103,7 @@ describe("data.format.xml compact: line breaks in text and attributes", function
   it(
     "writes them as character references, so the result is one line with the same content",
     function()
-      local decoded = xml_fmt.decode('<a k="x\ny"><b>one\ntwo</b></a>')
+      local decoded = xml_fmt.decode('<a k="x&#10;y"><b>one\ntwo</b></a>')
       local lines = xml_fmt.render(decoded, "compact")
       ---@diagnostic disable-next-line: undefined-field
       assert.same({ '<a k="x&#10;y"><b>one&#10;two</b></a>' }, lines)
@@ -111,4 +111,51 @@ describe("data.format.xml compact: line breaks in text and attributes", function
       assert.same(decoded, xml_fmt.decode(lines[1]))
     end
   )
+end)
+
+describe("data.format.xml attribute values: tabs and line breaks", function()
+  local referenced = '<a k="1&#10;2&#13;3&#x9;4"><b k="&#xA;">t</b><c/></a>'
+
+  it("reads a literal one as a space, a CR LF pair as one", function()
+    local value = xml_fmt.decode('<a k="1\n2\r\n3\r4\t5" l=\'>\n"\'><b k="x\ny"/></a>')
+    ---@diagnostic disable-next-line: undefined-field
+    assert.equals("1 2 3 4 5", value.attrs.k)
+    ---@diagnostic disable-next-line: undefined-field
+    assert.equals('> "', value.attrs.l)
+    ---@diagnostic disable-next-line: undefined-field
+    assert.equals("x y", value.children[1].attrs.k)
+  end)
+
+  it("leaves text, CDATA and comments as they are", function()
+    local value = xml_fmt.decode(
+      '<!-- k="\n" --><a><!-- <a k="\n"> --><b>say "\n"</b><c><![CDATA[<a k="\t">]]></c></a>'
+    )
+    ---@diagnostic disable-next-line: undefined-field
+    assert.equals('say "\n"', value.children[1].children[1])
+    ---@diagnostic disable-next-line: undefined-field
+    assert.equals('<a k="\t">', value.children[2].children[1])
+  end)
+
+  it("keeps a referenced one as written by the source", function()
+    local value = xml_fmt.decode(referenced)
+    ---@diagnostic disable-next-line: undefined-field
+    assert.equals("1\n2\r3\t4", value.attrs.k)
+  end)
+
+  for _, mode in ipairs({ "pretty", "sort" }) do
+    it(mode .. ": writes it as a reference, and a second run changes nothing", function()
+      local lines = xml_fmt.render(xml_fmt.decode(referenced), mode)
+      ---@diagnostic disable-next-line: undefined-field
+      assert.same({ '<a k="1&#10;2&#13;3&#9;4">', '  <b k="&#10;">t</b>', "  <c/>", "</a>" }, lines)
+      local again = xml_fmt.render(xml_fmt.decode(table.concat(lines, "\n")), mode)
+      ---@diagnostic disable-next-line: undefined-field
+      assert.same(lines, again)
+    end)
+  end
+
+  it("compact: writes a tab and a CR as references too", function()
+    local lines = xml_fmt.render(xml_fmt.decode(referenced), "compact")
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same({ '<a k="1&#10;2&#13;3&#9;4"><b k="&#10;">t</b><c/></a>' }, lines)
+  end)
 end)
