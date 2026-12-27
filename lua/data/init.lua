@@ -689,6 +689,14 @@ local function reread_scope(ctx, closed_when)
     notify.error(ctx.prefix .. "the scope's tracking mark is gone -- discarding the result")
     return nil
   end
+  -- Deleting the scope's lines leaves an empty span, and writing to one inserts: the deleted
+  -- text would come back.
+  if ctx.source.e0 == ctx.source.s0 - 1 then
+    notify.error(
+      ctx.prefix .. ("the scope was deleted %s -- discarding the result"):format(closed_when)
+    )
+    return nil
+  end
   return vim.api.nvim_buf_get_lines(ctx.bufnr, ctx.source.s0, (ctx.source.e0 or 0) + 1, false)
 end
 
