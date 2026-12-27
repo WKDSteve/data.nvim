@@ -529,14 +529,20 @@ function M.convert(src_fmt, dst_fmt, cmd, opts, flags)
     return
   end
 
+  local restore
   if src_fmt == "json" and dst_fmt == "yaml" then
     p.opts.spelled = json_numbers.for_yaml(p.value, p.opts.spelled)
+    p.value, restore = require("data.util.flow_empties").prepare(p.value)
   end
 
   local out, rerr = safe_call(dst_formatter.render, p.value, "pretty", p.opts)
   if not out then
     notify.error(("%s -> %s conversion failed: %s"):format(src_fmt:upper(), dst_fmt:upper(), rerr))
     return
+  end
+
+  if restore then
+    out = restore(out)
   end
 
   if p.formatter.has_comments and p.formatter.has_comments(p.value) then
