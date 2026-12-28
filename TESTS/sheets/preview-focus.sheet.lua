@@ -19,10 +19,11 @@ return {
   steps = {
     {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua")
+      vim.o.ruler = false -- its place moved by one cell in Neovim 0.13
       -- The status line Neovim 0.11 draws by itself has no [-] for a buffer that cannot be changed; 0.12's default
       -- 'statusline' has.
       if vim.fn.has("nvim-0.12") == 0 then
-        vim.o.statusline = "%<%f %h%w%m%r %=%-14.(%l,%c%V%) %P"
+        vim.o.statusline = "%<%f %h%w%m%r "
       end
       -- TESTS/minimal_init.lua replaces dialog.choose with vim.ui.select for the specs: this sheet needs the real one
       package.loaded["lib.nvim.ui.dialog"] = nil
