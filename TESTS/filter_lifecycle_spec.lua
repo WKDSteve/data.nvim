@@ -746,7 +746,7 @@ describe("BUG: replacing the scope LINE-WISE mid-prompt inverts the extmark", fu
     assert.is_false(said(msgs, "'start' is higher than 'end'"), "the mark survives a partial one")
   end)
 
-  it("control: DELETING the scope outright works", function()
+  it("DELETING the scope outright discards the result", function()
     vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "H", '{"a":1}', "T" })
     package.loaded["data.filter"] = filter_double({ "FILTERED" }, nil, function()
       vim.api.nvim_buf_set_lines(bufnr, 1, 2, false, {})
@@ -756,8 +756,8 @@ describe("BUG: replacing the scope LINE-WISE mid-prompt inverts the extmark", fu
       require("data").filter("json", { range = 2, line1 = 2, line2 = 2 })
     end)
 
-    assert.is_false(said(msgs, "'start' is higher than 'end'"))
-    assert.same({ "H", "FILTERED", "T" }, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
+    assert.is_true(said(msgs, "scope was deleted"))
+    assert.same({ "H", "T" }, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
   end)
 
   it("control: an inserted line ABOVE the scope works", function()

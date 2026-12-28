@@ -79,7 +79,7 @@ binds `config`/`format`/`scope.source`/`scope.sink` to upvalues at load time
 
 | Module | Specs |
 |---|---|
-| `init.lua` (`run`/`convert`/`filter`/`run_auto`/`setup`) | `api_spec`, `usrcmds_spec`, `usrcmds_io_spec`, `filter_lifecycle_spec`, `malformed_spec` |
+| `init.lua` (`run`/`convert`/`filter`/`run_auto`/`setup`) | `api_spec`, `usrcmds_spec`, `usrcmds_io_spec`, `filter_lifecycle_spec`, `filter_deleted_scope_spec`, `malformed_spec` |
 | `format/init.lua` | `format_spec` |
 | `format/json.lua` | `format_json_spec`, `format_roundtrip_spec`, `malformed_spec`, `oneline_spec` |
 | `format/yaml.lua` | `format_yaml_spec`, `format_roundtrip_spec`, `malformed_spec` |
@@ -189,9 +189,10 @@ user-visible behaviour or lives in a dependency — a fix flips the assertion.
    result is discarded and the message names an API constraint — the very
    outcome the surrounding `pcall`'s own comment says it was added to avoid. The
    trigger is a line-wise buffer rewrite (format-on-save, an applied LSP edit,
-   another plugin), not an exotic one. `:s///`, partial replacements,
-   deletions and insertions above the scope all work — pinned as controls, so
-   a fix has both sides to aim at. (A character-level edit, `nvim_buf_set_text`
+   another plugin), not an exotic one. `:s///`, partial replacements and
+   insertions above the scope all work — pinned as controls, so a fix has both
+   sides to aim at. Deleting the scope discards the result with a message of
+   its own (`filter_deleted_scope_spec.lua`). (A character-level edit, `nvim_buf_set_text`
    included, used to fall through this same gap silently — the extmark stays
    intact, so nothing caught it — but that half is now fixed: `M.filter`
    re-reads the scope's live content, not just its position, and refuses the
