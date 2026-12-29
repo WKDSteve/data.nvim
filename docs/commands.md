@@ -120,6 +120,10 @@ value is only a space to an XML reader: `pretty` and `sort` leave it as it stand
 `&#13;`) is part of the value and is written back as a reference. **A CR in text** is treated the same
 way: `&#13;` stays a reference, a literal CR LF or CR is a line end and is written as LF.
 
+**XML text beside elements** (`<p>Hello <b>you</b> <i>there</i></p>`) is written as it stands: an
+indentation would become part of the text. The same holds inside `xml:space="preserve"`. An attribute
+given twice in one element is refused, since one of its values would be lost.
+
 **XML entity references** other than `&amp; &lt; &gt; &quot; &apos;` and numeric ones (`&nbsp;`,
 or one a DOCTYPE defines) are not resolved; a rewrite would turn `&nbsp;` into `&amp;nbsp;`. It is
 refused for the input itself and only warned about for a copy.

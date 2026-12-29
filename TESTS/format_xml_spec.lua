@@ -217,3 +217,39 @@ describe("data.format.xml CR in text", function()
     assert.equals("4\n5", value.children[2].children[1])
   end)
 end)
+
+describe("text beside elements", function()
+  local LF = string.char(10)
+
+  it("stays as it is in pretty, sort and compact, also on a second run", function()
+    for _, source in ipairs({
+      "<p>Hello <b>bold</b> <i>it</i>, bye</p>",
+      "<p>Hi <b><i>a</i> <u>b</u></b></p>",
+    }) do
+      for _, mode in ipairs({ "pretty", "sort", "compact" }) do
+        local once = xml_fmt.render(xml_fmt.decode(source), mode)
+        ---@diagnostic disable-next-line: undefined-field
+        assert.same({ source }, once)
+        ---@diagnostic disable-next-line: undefined-field
+        assert.same({ source }, xml_fmt.render(xml_fmt.decode(table.concat(once, LF)), mode))
+      end
+    end
+  end)
+
+  it("does not stop the indentation of the elements around it", function()
+    local value = xml_fmt.decode("<d><p>a <b>b</b></p><q><r/></q></d>")
+    ---@diagnostic disable-next-line: undefined-field
+    assert.same(
+      { "<d>", "  <p>a <b>b</b></p>", "  <q>", "    <r/>", "  </q>", "</d>" },
+      xml_fmt.render(value, "pretty")
+    )
+  end)
+
+  it("refuses an attribute given twice instead of dropping a value", function()
+    local value, err = xml_fmt.decode('<a x="1" x="2"/>')
+    ---@diagnostic disable-next-line: undefined-field
+    assert.is_nil(value)
+    ---@diagnostic disable-next-line: undefined-field
+    assert.is_truthy(tostring(err):find("duplicate attribute", 1, true))
+  end)
+end)
